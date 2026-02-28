@@ -1,0 +1,368 @@
+{
+  "annoter.min.js": {
+    "hash": "3f250a85bbba5da3230117258efe102db62ed70a69b87a2fe736849adc74f7ac",
+    "size": 324529,
+    "path": "annoter.min.js",
+    "type": "application/javascript"
+  },
+  "audio_dynamic_simd.min.js": {
+    "hash": "55ce5e4956a268a0036261d817549c087ed95117c990abf5da7ee86d186fe0cd",
+    "size": 221704,
+    "path": "audio_dynamic_simd.min.js",
+    "type": "application/javascript"
+  },
+  "audio_light_simd.min.js": {
+    "hash": "6ba6068584f1a55a871f6d177d3682b964d5df5bdec77eb10e115fef67b6d12b",
+    "size": 206649,
+    "path": "audio_light_simd.min.js",
+    "type": "application/javascript"
+  },
+  "audio_simd.min.js": {
+    "hash": "a2f15f8e3696d1c6c504eaf4bfcf2ebcaaafd951bc903a6795426f34489b3a30",
+    "size": 206673,
+    "path": "audio_simd.min.js",
+    "type": "application/javascript"
+  },
+  "audio.dynamic.simd.wasm": {
+    "hash": "72419baf2b9698ca0d2effc1dc59479922e30d7ef1a5ce18939173768e76a04f",
+    "size": 3621847,
+    "path": "audio.dynamic.simd.wasm",
+    "type": "application/wasm"
+  },
+  "audio.encode.wasm": {
+    "hash": "2365ab0fd63d12dd4382f7d91222b21be340183cfaa93736278e820b527082dd",
+    "size": 3020489,
+    "path": "audio.encode.wasm",
+    "type": "application/wasm"
+  },
+  "audio.light.simd.wasm": {
+    "hash": "0a8a4e3bd0160b793907c090322ed55620fc9c6c9171da85cf51bd5420311c9e",
+    "size": 3152523,
+    "path": "audio.light.simd.wasm",
+    "type": "application/wasm"
+  },
+  "audio.simd.wasm": {
+    "hash": "92bfc7166fbf0d053cb44b5673614e8ffc8d0d5892293ffbc5b783adc4ea2207",
+    "size": 4604179,
+    "path": "audio.simd.wasm",
+    "type": "application/wasm"
+  },
+  "graphics.min.js": {
+    "hash": "28521ad22e70d45d927f19aae63b3925c79bd26a20a6aa948781875fe4ac293a",
+    "size": 74740,
+    "path": "graphics.min.js",
+    "type": "application/javascript"
+  },
+  "js_audio_level_worklet_process_dynamic.min.js": {
+    "hash": "1964c5d1a47da9028c003b78f5430be4302dfb9091e240965aaf37d6000db424",
+    "size": 129071,
+    "path": "js_audio_level_worklet_process_dynamic.min.js",
+    "type": "application/javascript"
+  },
+  "js_audio_level_worklet_process_light.min.js": {
+    "hash": "b53da42e34f2a27d7e0b84bd06368a2e81310fb87ee27783c81045effb109af7",
+    "size": 99310,
+    "path": "js_audio_level_worklet_process_light.min.js",
+    "type": "application/javascript"
+  },
+  "js_audio_level_worklet_process.min.js": {
+    "hash": "9c36ae88f4006f03e05b1a270bf33e2d3c3a427c74fad40526166b19fed94856",
+    "size": 99334,
+    "path": "js_audio_level_worklet_process.min.js",
+    "type": "application/javascript"
+  },
+  "js_audio_process.min.js": {
+    "hash": "10b405ce9548f107249c3e5e9cf177d7c8d7fa50995350cde85e40d3e51f6317",
+    "size": 206513,
+    "path": "js_audio_process.min.js",
+    "type": "application/javascript"
+  },
+  "js_audio_processor_worklet.min.js": {
+    "hash": "805bbc00dfe0cdf4de8defd6d0ade3daf08f830f32af0e74340dec6c347c9f6d",
+    "size": 11345,
+    "path": "js_audio_processor_worklet.min.js",
+    "type": "application/javascript"
+  },
+  "js_audio_worklet_dynamic_simd.min.js": {
+    "hash": "9be20d2562edf23cfa5159b67807f0c18f1414189c9450c0fecdf31a53bc1509",
+    "size": 144338,
+    "path": "js_audio_worklet_dynamic_simd.min.js",
+    "type": "application/javascript"
+  },
+  "js_audio_worklet_light_simd.min.js": {
+    "hash": "f797bc052ddb6ece50ebe2273d29e893676fdc074f4b5f513b03c2012adc6e91",
+    "size": 114577,
+    "path": "js_audio_worklet_light_simd.min.js",
+    "type": "application/javascript"
+  },
+  "js_audio_worklet_process.min.js": {
+    "hash": "023d0a67374500e4f39bb63a24d9b7a95d046a1cb5191eac0297b4c6c407466a",
+    "size": 114479,
+    "path": "js_audio_worklet_process.min.js",
+    "type": "application/javascript"
+  },
+  "js_audio_worklet_simd.min.js": {
+    "hash": "4193efa1d8da428a141b066470ee32734bff899f75aca601d8faff3936a917fd",
+    "size": 114601,
+    "path": "js_audio_worklet_simd.min.js",
+    "type": "application/javascript"
+  },
+  "js_audio_worklet.min.js": {
+    "hash": "750bd33415b02603ad4fdc62e791fd7474486d3725b6eab6dc0b13fda534b8cb",
+    "size": 44531,
+    "path": "js_audio_worklet.min.js",
+    "type": "application/javascript"
+  },
+  "js_media.min.js": {
+    "hash": "f41a94a74d5950093cf3bc457421cf1400b626cfd0c064151e90e24400779471",
+    "size": 1193758,
+    "path": "js_media.min.js",
+    "type": "application/javascript"
+  },
+  "js_sharing_audio_worklet.min.js": {
+    "hash": "4a45d6e15f6278652d8d5b2423f368026465a1224adcc1de1d2845b24f695857",
+    "size": 6874,
+    "path": "js_sharing_audio_worklet.min.js",
+    "type": "application/javascript"
+  },
+  "mesh_thread.min.js": {
+    "hash": "e66fb03a507c19d8635a7d1f35624bf42ed8b986f3386e09cc503213543f24f7",
+    "size": 118366,
+    "path": "mesh_thread.min.js",
+    "type": "application/javascript"
+  },
+  "net_thread.min.js": {
+    "hash": "8db481c429e27867ca7416c5616425e86caa9a5d99a5c1adef98e1969524bac4",
+    "size": 140855,
+    "path": "net_thread.min.js",
+    "type": "application/javascript"
+  },
+  "net.wasm": {
+    "hash": "1e11120bfad1a9c59e364b17c379c50a8d458f5a27ce45966624326b097144e9",
+    "size": 464700,
+    "path": "net.wasm",
+    "type": "application/wasm"
+  },
+  "pako.min.js": {
+    "hash": "81581a9c17da859e890a14ad2ae59fa8dcac62186497bbe330b3f2c6a82d834e",
+    "size": 46091,
+    "path": "pako.min.js",
+    "type": "application/javascript"
+  },
+  "qrscanner.min.js": {
+    "hash": "4eda4f94c3ef0984345ecb80fdfa6c4fba965386c73f900ec594882bfae7e950",
+    "size": 467338,
+    "path": "qrscanner.min.js",
+    "type": "application/javascript"
+  },
+  "share_processor.min.js": {
+    "hash": "cb4be62e783fbd6181a8873b24963955823e6abfa006bad4df370cb117dec236",
+    "size": 8202,
+    "path": "share_processor.min.js",
+    "type": "application/javascript"
+  },
+  "sharing_m.min.js": {
+    "hash": "7841a1cd2c8b7442055f4e7eef3a88e698bb6a45ff448c1516d07cf97c64f642",
+    "size": 511303,
+    "path": "sharing_m.min.js",
+    "type": "application/javascript"
+  },
+  "sharing_mtsimd.min.js": {
+    "hash": "4c0d4a212fecdc7716509c52d4454f9d89f0f4ed93cf107d329f8c636ee3ca94",
+    "size": 511316,
+    "path": "sharing_mtsimd.min.js",
+    "type": "application/javascript"
+  },
+  "sharing_s.min.js": {
+    "hash": "6d78812066293061f41f37c7b63c9d455b007a0829127b618f507d21e86bc5df",
+    "size": 422378,
+    "path": "sharing_s.min.js",
+    "type": "application/javascript"
+  },
+  "sharing_simd.min.js": {
+    "hash": "4ba340136c9d0ea790442595d4d599e9d241f6ee7e7eda48142efceb53cdf33b",
+    "size": 422379,
+    "path": "sharing_simd.min.js",
+    "type": "application/javascript"
+  },
+  "tp.min.js": {
+    "hash": "38a8ef8671338e8eb40b89d3f6394d8ddb2c9f6038f5d73bfa8143d05d83747b",
+    "size": 141939,
+    "path": "tp.min.js",
+    "type": "application/javascript"
+  },
+  "tp.wasm": {
+    "hash": "1599255d4a8f7618d5bcfe5ed05779a5ea8ea63beb8ede7346412ba4900b156f",
+    "size": 624381,
+    "path": "tp.wasm",
+    "type": "application/wasm"
+  },
+  "vb_worker.min.js": {
+    "hash": "90348cd3fb2154702651c6809b1695ac47fd60a4b176d07396b75dbe28e638ad",
+    "size": 155100,
+    "path": "vb_worker.min.js",
+    "type": "application/javascript"
+  },
+  "vb-resource/dualModel.bin": {
+    "hash": "bd64cc4db74b824c974dc02466ad48422da3b0720951391fc274ffbfc95da786",
+    "size": 1527754,
+    "path": "vb-resource/dualModel.bin",
+    "type": "application/octet-stream"
+  },
+  "vb-resource/tf-backend-wasm.min.js": {
+    "hash": "691bbec0ef8b5a7f17f212e9c5d85832030f90d030b46e99acb4dea1fb16f009",
+    "size": 149861,
+    "path": "vb-resource/tf-backend-wasm.min.js",
+    "type": "application/javascript"
+  },
+  "vb-resource/tf.min.js": {
+    "hash": "300dfae273d20b4046f46a06d735688f03675a807561e9bcb5f664eb2f3d2831",
+    "size": 1469843,
+    "path": "vb-resource/tf.min.js",
+    "type": "application/javascript"
+  },
+  "vb-resource/tfjs-backend-wasm-simd.wasm": {
+    "hash": "77ebb28a6d34f371dbbf2086b7f2de8994acd8ea5a3cf1fa24d2c26c840cac7b",
+    "size": 424594,
+    "path": "vb-resource/tfjs-backend-wasm-simd.wasm",
+    "type": "application/wasm"
+  },
+  "vb-resource/tfjs-backend-wasm-threaded-simd.wasm": {
+    "hash": "c052228d4bef185c27bbe59a9e029570c78bbb9f08b3cb46b597851650373de2",
+    "size": 435643,
+    "path": "vb-resource/tfjs-backend-wasm-threaded-simd.wasm",
+    "type": "application/wasm"
+  },
+  "vb-resource/vbbuffer.bin": {
+    "hash": "fa5c215f40c43c392a950995cb409a5d0bb37abbe14baa13b3023eca7e8d7c79",
+    "size": 584225,
+    "path": "vb-resource/vbbuffer.bin",
+    "type": "application/octet-stream"
+  },
+  "vb-resource/vbPreload.js": {
+    "hash": "a0f456cdf98faff6649bc373407aa18b6567b8682e5d592059ebdb295227df99",
+    "size": 1388,
+    "path": "vb-resource/vbPreload.js",
+    "type": "application/javascript"
+  },
+  "vb-resource/vbPreloadWorker.js": {
+    "hash": "a8f4d2188ddebaed4210af3dea7295bf4dfa16e15d3405f93978b52a653834e2",
+    "size": 874,
+    "path": "vb-resource/vbPreloadWorker.js",
+    "type": "application/javascript"
+  },
+  "vb.min.js": {
+    "hash": "69daf602a62d7ed719c393e57d4bbe49e429a6efc20d549c5e1903d624e7a7af",
+    "size": 157277,
+    "path": "vb.min.js",
+    "type": "application/javascript"
+  },
+  "video_m.min.js": {
+    "hash": "25406252b730824e8ad4454ea9f758bf62a81ce74076d306df3a6efd9564c352",
+    "size": 583643,
+    "path": "video_m.min.js",
+    "type": "application/javascript"
+  },
+  "video_mtsimd.min.js": {
+    "hash": "6a461145a1aa476a606fbcca531d93c172250ba4bcde63bf51c249efcdc90cb9",
+    "size": 583656,
+    "path": "video_mtsimd.min.js",
+    "type": "application/javascript"
+  },
+  "video_processor.min.js": {
+    "hash": "0c394c48d2914dca5ffb77a610715126306f51f34300963ded06b1d5689e928b",
+    "size": 20519,
+    "path": "video_processor.min.js",
+    "type": "application/javascript"
+  },
+  "video_s.min.js": {
+    "hash": "f7aa4b963563ffe150c80164150f92d7d7b7a22eac435ed8fa7e5c18f7af943a",
+    "size": 494726,
+    "path": "video_s.min.js",
+    "type": "application/javascript"
+  },
+  "video_share_mtsimd.min.js": {
+    "hash": "ad9b026b51c0cfc13fd465f0c3b0616932e8a7069d525ab44e5f2db88eb76556",
+    "size": 651580,
+    "path": "video_share_mtsimd.min.js",
+    "type": "application/javascript"
+  },
+  "video_simd.min.js": {
+    "hash": "af709974ef86a7e819f74ee0d2f0656689586a2f8b58a78ddaffb4c7154bb6de",
+    "size": 494727,
+    "path": "video_simd.min.js",
+    "type": "application/javascript"
+  },
+  "video.decode.js": {
+    "hash": "c82fd069f38146388d3b3f2524c4639a670c2e221a98c429bc5bb954ba932aa9",
+    "size": 129235,
+    "path": "video.decode.js",
+    "type": "application/javascript"
+  },
+  "video.decode.wasm": {
+    "hash": "caccdb67a72645c298eaa0fc3679e5ebb0c2105ea9593a8df285a469c89fbe7a",
+    "size": 4707608,
+    "path": "video.decode.wasm",
+    "type": "application/wasm"
+  },
+  "video.mt.js": {
+    "hash": "0c09fe7401ee0080fcf73dfb5d482725c15ea7cdc8e0017b112c0828bebe1f3d",
+    "size": 161458,
+    "path": "video.mt.js",
+    "type": "application/javascript"
+  },
+  "video.mt.wasm": {
+    "hash": "60ed141da1f73e7924b6cbb7d7ac7c25c4893c0fa5988cb096db91ed718f842c",
+    "size": 4809681,
+    "path": "video.mt.wasm",
+    "type": "application/wasm"
+  },
+  "video.mtsimd.js": {
+    "hash": "f8573726cf360551b70be1625a2272327eec6b70fdcf4ee7095d1a0d5dd8e130",
+    "size": 161466,
+    "path": "video.mtsimd.js",
+    "type": "application/javascript"
+  },
+  "video.mtsimd.wasm": {
+    "hash": "c1a2077289d272ef46a83219b860461ac9f6059b71df70d0689b833bfc893de9",
+    "size": 4987071,
+    "path": "video.mtsimd.wasm",
+    "type": "application/wasm"
+  },
+  "video.simd.js": {
+    "hash": "83e847c9fb8a053086542a85ea78c1db0ef019c3e2543a896a461e65efee8c6a",
+    "size": 129233,
+    "path": "video.simd.js",
+    "type": "application/javascript"
+  },
+  "video.simd.wasm": {
+    "hash": "3a4e33a7762255d5f03e7b095ea1aaabc3e839f5611cc7b5f725ae490a0e1a91",
+    "size": 4884954,
+    "path": "video.simd.wasm",
+    "type": "application/wasm"
+  },
+  "viperex.wasm": {
+    "hash": "d52767b145906b8aef7094efd15ae319ba37e71b40ea595a506ae86fdcb3b031",
+    "size": 3893579,
+    "path": "viperex.wasm",
+    "type": "application/wasm"
+  },
+  "wasm_ssrc_stream_service_dynmod.min.js": {
+    "hash": "f2b5d5bd90ba59dc481dcbf90401905d9538577ff8c202ddc939613f98759aa1",
+    "size": 20170,
+    "path": "wasm_ssrc_stream_service_dynmod.min.js",
+    "type": "application/javascript"
+  },
+  "webgpu_renderer_dynmod.min.js": {
+    "hash": "e3c93a668b6a227f1c0da8910d46045cb605120ea007a00a6977b7bd3af959f6",
+    "size": 148028,
+    "path": "webgpu_renderer_dynmod.min.js",
+    "type": "application/javascript"
+  },
+  "wmsc.min.js": {
+    "hash": "76df6f847bfb4b8149ff5543cf7454a4ee01ed0ea8df6c254e5ddf9e844c6025",
+    "size": 252201,
+    "path": "wmsc.min.js",
+    "type": "application/javascript"
+  }
+}

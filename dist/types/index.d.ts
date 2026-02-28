@@ -1,3 +1,6 @@
+/**
+ * @module ZoomVideo
+ */
 import { ZoomVideo } from './zoomvideo';
 export * from './common';
 export * from './event-callback';
@@ -11,5 +14,9 @@ export * from './preview';
 export * from './live-transcription';
 export * from './logger';
 export * from './live-stream';
+export * from './exception-code';
+export * from './broadcast-streaming';
+export * from './whiteboard';
+export * from './real-time-media-streams';
 // export * from './summary';
 export default ZoomVideo;

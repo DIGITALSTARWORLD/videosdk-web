@@ -1,5 +1,9 @@
 import { RecordingStatus } from './recording';
-import { SharePrivilege } from './media';
+import {
+  ShareCameraRemoteStatus,
+  ShareCameraResponse,
+  SharePrivilege,
+} from './media';
 import { ChatMessage, ChatPrivilege } from './chat';
 import {
   SubsessionStatus,
@@ -17,9 +21,20 @@ import {
   LeaveAudioSource,
   CRCReturnCode,
   CRCProtocol,
+  ActiveMediaFailedCode,
+  SystemCPUPressureLevel,
+  StatsReport,
+  MobileVideoFacingMode,
 } from './common';
 import { LiveTranscriptionMessage } from './live-transcription';
 import { LiveStreamStatus } from './live-stream';
+import { BroadcastStreamingStatus } from './broadcast-streaming';
+import {
+  WhiteboardInitiatePermissionCode,
+  WhiteboardSharePermissionCode,
+  WhiteboardStatus,
+} from './whiteboard';
+import { RealTimeMediaStreamsStatus } from './real-time-media-streams';
 /**
  * Interface of a ParticipantPropertiesPayload.
  */
@@ -113,6 +128,10 @@ export interface ParticipantPropertiesPayload {
    * It's available if the user is in a subsession.
    */
   subsessionId?: string;
+  /**
+   * Whether the user is in a failover process.
+   */
+  isInFailover?: boolean;
 }
 /**
  * The session's connection state.
@@ -251,6 +270,7 @@ export enum ApprovedState {
 }
 /**
  * Remote control app status
+ * @ignore
  */
 export enum RemoteControlAppStatus {
   /**
@@ -276,6 +296,7 @@ export enum RemoteControlAppStatus {
 }
 /**
  * Remote control session status
+ * @ignore
  */
 export enum RemoteControlSessionStatus {
   /**
@@ -339,16 +360,22 @@ export declare function event_user_remove(
  * Occurs when the remote video stream changes.
  *
  * ```javascript
- * client.on('video-active-change', async(payload) => {
- *   try {
- *     if (payload.state === 'Active') {
- *       await stream.renderVideo(canvas,userId,1280,720,0,0,3);
- *     } else {
- *       await stream.stopRenderVideo(canvas,userId);
- *     }
- *   } catch (error) {
- *     console.log(error);
- *   }
+ * client.on("video-active-change", async (payload) => {
+ *  try {
+ *    if (payload.state === "Active") {
+ *      const element = await stream.attachVideo(userId, VideoQuality.Video_720P);
+ *      container.appendChild(element);
+ *    } else {
+ *      const elements = await stream.detachVideo(userId);
+ *      if (Array.isArray(elements)) {
+ *        elements.forEach((e) => e.remove());
+ *      } else {
+ *        elements.remove();
+ *      }
+ *    }
+ *  } catch (error) {
+ *    console.log(error);
+ *  }
  * });
  * ```
  * @param payload The event detail.
@@ -424,13 +451,19 @@ export declare function event_video_dimension_change(payload: {
  * Occurs when other participants start or stop video.
  *
  * ```javascript
- * client.on('peer-video-state-change', (payload) => {
- * if (payload.action === 'Start') {
- *  stream.renderVideo(document.querySelector('#participants-canvas'), payload.userId, 960, 540, X_CORD, Y_CORD, 3)
- * } else if (payload.action === 'Stop') {
- *  stream.stopRenderVideo(document.querySelector('#participants-canvas'), payload.userId)
- * }
- * })
+ * client.on("peer-video-state-change", async (payload) => {
+ *  if (payload.action === "Start") {
+ *    const element = await stream.attachVideo(userId, VideoQuality.Video_720P);
+ *    container.appendChild(element);
+ *  } else if (payload.action === "Stop") {
+ *    const elements = await stream.detachVideo(userId);
+ *    if (Array.isArray(elements)) {
+ *      elements.forEach((e) => e.remove());
+ *    } else {
+ *      elements.remove();
+ *    }
+ *  }
+ * });
  * ```
  * @param payload
  * @event
@@ -667,12 +700,13 @@ export declare function event_individual_recording_change(payload: {
 
 /**
  * Occurs when adding or removing the microphone, speaker, or camera.
- * Chrome browser on Android devices does not trigger the `device-change` event when the headset is plugged in or unplugged. See browser compatibility: https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/devicechange_event#browser_compatibility.
  * @event
  * @category Media
  */
 export declare function event_device_change(): void;
 /**
+ * @deprecated 2.1.10
+ * > *** Note: *** This event is deprecated and will always return success so that it does not break legacy integrations.
  * Occurs when the encode or decode state of the media SDK changes.
  * @param payload
  * @event
@@ -1203,6 +1237,29 @@ export declare function event_caption_status(payload: {
    * Language code.
    */
   lang?: number;
+  /**
+   * Language [ISO 639](https://www.iso.org/iso-639-language-code) format.
+   * Paired with the numeric {@link lang} property.
+   * @since 2.2.10
+   */
+  language?: string;
+  /**
+   * Session language code. When a user sets the speaking language in session mode, other participants will receive this notification.
+   * @since 2.2.10
+   */
+  sessionLang?: number;
+  /**
+   * Session-level language ISO 639 format.
+   * Paired with the numeric {@link sessionLang} property.
+   * @since 2.2.10
+   */
+  sessionLanguage?: string;
+  /**
+   * Whether translation captions are enabled in the session.
+   * When enabled, other participants receive a notification to set their speaking language.
+   * @since 2.2.10
+   */
+  translationStarted?: boolean;
 }): void;
 /**
  * Occurs when the SDK receives the live transcription, live translation, or manual captions message.
@@ -1366,7 +1423,7 @@ export declare function event_network_quality_change(payload: {
  * - `type` : string "VIDEOSHARE_QOS_DATA"
  *
  * ```javascript
- * client.on('share_statistic_data_change', (payload) => {
+ * client.on('share-statistic-data-change', (payload) => {
  *   console.log('emit', payload);
  *  });
  * ```
@@ -1448,8 +1505,9 @@ export declare function event_caption_host_disable(payload: boolean): void;
  *  }
  * });
  * ```
+ * @ignore
  * @param payload
- * @event
+ *
  *
  * @category RemoteControl
  */
@@ -1472,8 +1530,9 @@ export declare function event_remote_control_approved_change(payload: {
  *   }
  * });
  * ```
+ * @ignore
  * @param payload
- * @event
+ *
  * @category RemoteControl
  */
 export declare function event_remote_control_in_control_change(payload: {
@@ -1499,8 +1558,9 @@ export declare function event_remote_control_in_control_change(payload: {
  *   copyButtonElement.dataset.dataContent = payload.content;
  * });
  * ```
+ * @ignore
  * @param payload
- * @event
+ *
  * @category RemoteControl
  */
 export declare function event_remote_control_clipboard_change(payload: {
@@ -1524,8 +1584,9 @@ export declare function event_remote_control_clipboard_change(payload: {
 
 /**
  * Occurs when the controlled user receives the remote control request
+ * @ignore
  * @param payload
- * @event
+ *
  * @category RemoteControl
  */
 export declare function event_remote_control_request_change(payload: {
@@ -1544,8 +1605,9 @@ export declare function event_remote_control_request_change(payload: {
 }): void;
 /**
  *  Occurs when the remote control app status changes
+ * @ignore
  * @param payload
- * @event
+ *
  * @category RemoteControl
  */
 export declare function event_remote_control_app_status_change(
@@ -1557,8 +1619,9 @@ export declare function event_remote_control_app_status_change(
 
 /**
  * Occurs when the remote control session status changes
+ * @ignore
  * @param payload
- * @event
+ *
  * @category RemoteControl
  */
 export declare function event_remote_control_controlled_status_change(
@@ -1579,21 +1642,13 @@ export declare function event_live_stream_status(status: LiveStreamStatus): void
 
 /**
  * Occurs when the SDK detects that the rendered video aspect ratio is not the same as the actual video aspect ratio.
- * To correct the aspect ratio, use `stream.adjustRenderedVideoPosition()` to resize the video.
+ * To correct the aspect ratio, update `aspect-ratio` CSS style to correct the ratio.
  *
  * ```javascript
- * client.on("video-aspect-ratio-change", async (payload) => {
- * const { userId, aspectRatio } = payload;
- * const height = width / aspectRatio;
- * // resize the video
- * await stream.adjustRenderedVideoPosition(
- *   canvasElm,
- *   userId,
- *   width,
- *   height,
- *   x,
- *   y
- * );
+ * client.on("video-aspect-ratio-change", (payload) => {
+ *  const { userId, aspectRatio } = payload;
+ *  const videoPlayerElement = // look up the video-player element by userId
+ *  videoPlayerElement.style.aspectRatio = aspectRatio;
  * });
  * ```
  *
@@ -1713,6 +1768,7 @@ export declare function event_chat_file_download_progress(payload: {
 }): void;
 
 /**
+ * @ignore
  * Occurs when the smart summary status changes.
  * @param payload
  */
@@ -1722,8 +1778,10 @@ export declare function event_smart_summary_change(payload: {
 }): void;
 
 /**
+ * @ignore
  * Occurs when the meeting query status changes.
  * @param payload
+ *
  */
 export declare function event_meeting_query_change(payload: {
   support?: boolean;
@@ -1733,6 +1791,7 @@ export declare function event_meeting_query_change(payload: {
 /**
  * Occurs when the user is invited to back to the main session.
  * @param payload
+ * @event
  * @category Subsession
  */
 export declare function event_subsession_invite_to_back_to_main_session(payload: {
@@ -1752,6 +1811,7 @@ export declare function event_subsession_invite_to_back_to_main_session(payload:
 /**
  * Occurs when there is a change in the status of users in the subsession.
  * @param payload
+ * @event
  * @category Subsession
  */
 export declare function event_subsession_user_update(payload: {
@@ -1799,6 +1859,7 @@ export declare function event_subsession_user_update(payload: {
 /**
  * Occurs when the broadcasted voice's status changes.
  * @param payload
+ * @event
  * @category Subsession
  */
 export declare function event_subsession_broadcast_voice(payload: {
@@ -1817,6 +1878,7 @@ export declare function event_subsession_broadcast_voice(payload: {
  * });
  * ```
  * @param payload
+ * @event
  * @category CRC
  */
 export declare function event_crc_device_call_state_change(payload: {
@@ -1840,6 +1902,7 @@ export declare function event_crc_device_call_state_change(payload: {
 /**
  * Occurs when the current audio volume changes.
  * @param payload
+ * @event
  * @category Audio
  */
 export declare function event_current_audio_level_change(payload: {
@@ -1853,7 +1916,429 @@ export declare function event_current_audio_level_change(payload: {
  * Occurs when there is a media internal error, such as an unexpected interruption in media capture or insufficient memory.
  * When receiving this event, we recommend refreshing the page or restarting the browser to resolve the issue.
  * Since the user must do this, we recommend that you provide a popup to guide the user, such as 'We detected an issue with the media stream that we cannot resolve. Please refresh the page to try to fix it.' With two buttons: 'Refresh' and 'Cancel'.
- *
+ * @event
  * @category Media
  */
-export declare function event_media_internal_error(): void;
+export declare function event_active_media_failed(payload: {
+  /**
+   * Code
+   */
+  code: ActiveMediaFailedCode;
+  /**
+   * Message
+   */
+  message: string;
+  /**
+   * Type
+   */
+  type: 'audio' | 'video' | 'sharing';
+}): void;
+/**
+ * Occurs when the host or manager spotlights a user.
+ * ```javascript
+ * client.on('video-spotlight-change', (payload) => {
+ *  console.log(payload.spotlightList);
+ * });
+ * ```
+ * @param payload
+ * @category Video
+ * @event
+ */
+export declare function event_video_spotlight_change(payload: {
+  /**
+   * spotlighted user list
+   */
+  spotlightList: Array<{ userId: number }>;
+}): void;
+
+/**
+ * Occurs when someone in the meeting takes a screenshot of the video
+ *
+ * @since 2.1.10
+ * @category Video
+ * @param payload
+ * @event
+ */
+export declare function event_video_screenshot_taken(payload: {
+  /**
+   * The user ID of the user who took the screenshot
+   */
+  userId: number;
+  /**
+   * The display name of the user who took the screenshot
+   */
+  displayName: string;
+}): void;
+/**
+ * Occurs when someone in the meeting takes a screenshot of the screen share
+ *
+ * @since 2.1.10
+ * @param payload
+ * @category Screen share
+ * @event
+ */
+export declare function event_share_content_screenshot_taken(payload: {
+  /**
+   * The user ID of the user who took the screenshot
+   */
+  userId: number;
+  /**
+   * The display name of the user who took the screenshot
+   */
+  displayName: string;
+}): void;
+/**
+ * Occurs when the sharer changes the annotation privilege of his share session.
+ *
+ * @since 2.2.0
+ * @param payload
+ * @category Annotation
+ * @event
+ */
+export declare function event_annotation_privilege_change(payload: {
+  /**
+   * The userId for who changed the viewer's annotation privilege.
+   */
+  userId: number;
+  /**
+   * Whether the annotation is enabled.
+   */
+  isAnnotationEnabled: boolean;
+}): void;
+/**
+ * Occurs when the availability status of the redo option changes.
+ *
+ * @since 2.2.0
+ * @param payload
+ * @category Annotation
+ * @event
+ */
+export declare function event_annotation_redo_status(payload: {
+  /**
+   * Whether the redo option is available.
+   */
+  status: boolean;
+  /**
+   * The annotation presenter's userId.
+   */
+  presenterId: number;
+}): void;
+/**
+ * Occurs when the availability status of the undo option changes.
+ *
+ * @since 2.2.0
+ * @param payload
+ * @category Annotation
+ * @event
+ */
+export declare function event_annotation_undo_status(payload: {
+  /**
+   * Whether the undo option is available.
+   */
+  status: boolean;
+  /**
+   * The annotation presenter's userId.
+   */
+  presenterId: number;
+}): void;
+/**
+ * Occurs for the presenter when the viewer calls the startAnnotation() function to draw on sharing content.
+ *
+ * @since 2.2.0
+ * @param payload
+ * @category Annotation
+ * @event
+ */
+export declare function event_annotation_viewer_draw_request(payload: {
+  /**
+   * The userId of the viewer who invoked the startAnnotation() function.
+   */
+  userId: number;
+}): void;
+/**
+ * Occurs when the status of the broadcast streaming changes.
+ *
+ * @since 2.2.5
+ * @param payload
+ * @category Broadcast Streaming
+ * @event
+ */
+export declare function event_broadcast_streaming_status(payload: {
+  /**
+   * The broadcast streaming status
+   */
+  status: BroadcastStreamingStatus;
+}): void;
+
+/**
+ * Occurs when the status of the real-time media stream changes.
+ * @param payload
+ * @since 2.3.5
+ * @event
+ * @category Real-time media streams
+ */
+export declare function event_real_time_media_streams_status_change(payload: {
+  /**
+   * The real-time media streams status
+   */
+  status: RealTimeMediaStreamsStatus;
+}): void;
+
+/**
+ * Occurs when the receive the request invoke by requestShareCamera().
+ * @param payload
+ * @since 2.3.0
+ * @event
+ * @category Screen share
+ * @ignore
+ */
+export declare function event_share_camera_request(payload: {
+  /**
+   * The requestId of the share camera request.
+   */
+  requestId: string;
+  /**
+   * The userId of the request sender.
+   */
+  userId: number;
+  /**
+   * Requested share source, could be 'user' or 'environment'.
+   */
+  shareSource: MobileVideoFacingMode;
+  /**
+   * whether to startAnnotation.
+   */
+  startAnnotation: boolean;
+}): void;
+/**
+ * Occurs when the approve or decline the share camera request.
+ * @param payload
+ * @since 2.3.0
+ * @event
+ * @category Screen share
+ * @ignore
+ */
+export declare function event_share_camera_approve_change(payload: {
+  /**
+   * The requestId of the share camera request.
+   */
+  requestId: string;
+  /**
+   * The userId of the request sender.
+   */
+  userId: number;
+  /**
+   * Receiver response to the share camera request sender.
+   */
+  status: ShareCameraResponse;
+}): void;
+/**
+ * Occurs when calling the informShareCameraStatus() about the status of the share camera request.
+ * @param payload
+ * @since 2.3.0
+ * @event
+ * @category Screen share
+ * @ignore
+ */
+export declare function event_share_camera_status(payload: {
+  /**
+   * The requestId of the share camera request.
+   */
+  requestId: string;
+  /**
+   * The userId of the request sender.
+   */
+  userId: number;
+  /**
+   * Receiver status update to the share camera request sender.
+   */
+  status: ShareCameraRemoteStatus;
+}): void;
+/**
+ * Occurs when the host locks or unlocks the transcription language during a session.
+ * @param payload - `true` if the transcription language is locked, `false` if unlocked.
+ *
+ * @category Live transcription
+ * @since 2.2.10
+ * @event
+ */
+export declare function event_caption_language_lock(payload: boolean): void;
+/**
+ * Occurs when the user is detected speaking while their audio is muted.
+ * This event provides a notification to prompt the user to unmute their audio for better communication.
+ *
+ * **Use Case:**
+ * This event helps improve meeting experience by alerting users when they are trying to speak
+ * but their microphone is muted, preventing communication gaps and confusion.
+ *
+ * **Example Usage:**
+ * ```javascript
+ * client.on('speaking-while-muted', () => {
+ *   // Show unmute reminder to user
+ *   showUnmuteReminder();
+ *
+ *   // Or automatically prompt user to unmute
+ *   if (confirm('You are speaking while muted. Would you like to unmute?')) {
+ *     stream.unmuteAudio();
+ *   }
+ * });
+ * ```
+ * @category Audio
+ * @since 2.3.0
+ * @event
+ */
+export declare function event_speaking_while_muted(): void;
+/**
+ * Occurs when system resource usage changes, particularly CPU pressure levels.
+ * This event can be used to monitor system performance and adjust application behavior accordingly.
+ *
+ * @param payload The event detail containing system resource usage information
+ * @category Video
+ * @since 2.3.0
+ * @event
+ */
+export declare function event_system_resource_usage_change(payload: {
+  cpu_usage: { system_cpu_pressure_level: SystemCPUPressureLevel };
+}): void;
+/**
+ * Occurs when WebRTC statistics report data changes.
+ * This event provides comprehensive native WebRTC statistics similar to browser's `RTCPeerConnection.getStats()` API.
+ *
+ * **Statistics Types**
+ * - **RTP Streams**: `inbound-rtp`, `outbound-rtp`, `remote-inbound-rtp`, `remote-outbound-rtp`
+ * - **Media Sources**: `media-source` for audio/video input devices
+ * - **Network**: `candidate-pair`, `transport` for connection statistics
+ *
+ * **Key Metrics**
+ * - Network: RTT, jitter, packet loss, bandwidth
+ * - Video: Resolution, FPS, bitrate, dropped frames
+ * - Audio: Audio levels, sample rates, jitter buffer
+ *
+ * **Example**
+ * ```javascript
+ * client.on('webrtc-statistic-data-change', (statsReport) => {
+ *   for (const [id, stats] of statsReport.entries()) {
+ *     if (stats.type === 'inbound-rtp' && stats.kind === 'video') {
+ *       console.log(`Video: ${stats.frameWidth}x${stats.frameHeight} @ ${stats.framesPerSecond}fps`);
+ *     }
+ *   }
+ * });
+ * ```
+ *
+ * @param payload WebRTC statistics report as a Map of statistic IDs to extended RTCStats objects
+ * @category Video
+ * @since 2.3.0
+ * @event
+ */
+export declare function event_webrtc_statistic_data_change(
+  payload: StatsReport,
+): void;
+/**
+ * Occurs when the whiteboard session status changes.
+ * This event is triggered when a whiteboard session starts, is in progress, or closes.
+ *
+ * **Status Values:**
+ * - `Closed`: Whiteboard session is closed or not started
+ * - `Pending`: Whiteboard is initializing
+ * - `InProgress`: Whiteboard session is active
+ *
+ *
+ * @param payload The whiteboard status
+ * @since 2.3.5
+ * @category Whiteboard
+ * @event
+ */
+export declare function event_whiteboard_status_change(
+  status: WhiteboardStatus,
+): void;
+
+/**
+ * Occurs when another participant starts or stops presenting a whiteboard.
+ * This event allows you to automatically view whiteboards presented by others.
+ *
+ * **Actions:**
+ * - `Start`: Another user started presenting a whiteboard
+ * - `Stop`: The presenter stopped sharing their whiteboard
+ *
+ *
+ * @param payload The event detail
+ *
+ * @example
+ * ```typescript
+ * client.on('peer-whiteboard-state-change', async (payload) => {
+ *   const { action, userId } = payload;
+ *
+ *   if (action === 'Start') {
+ *     console.log(`User ${userId} started presenting whiteboard`);
+ *     await whiteboardClient.startWhiteboardView(whiteboardElement, userId);
+ *   } else if (action === 'Stop') {
+ *     console.log(`User ${userId} stopped presenting whiteboard`);
+ *     await whiteboardClient.stopWhiteboardView();
+ *   }
+ * });
+ * ```
+ * @since 2.3.5
+ * @category Whiteboard
+ * @event
+ */
+export declare function event_peer_whiteboard_state_change(payload: {
+  /**
+   * Action type: 'Start' when the user begins presenting, 'Stop' when they end.
+   */
+  action: 'Start' | 'Stop';
+  /**
+   * User ID of the person who started or stopped the whiteboard.
+   */
+  userId: number;
+}): void;
+
+/**
+ * Occurs when the whiteboard permission settings change.
+ * This event is triggered when the host modifies who can start or control whiteboards.
+ *
+ * **Permission Types:**
+ * - **Share Permission**: Controls who can start/grab whiteboard control
+ *   - `LockShare (0)`: Only host/co-host can start
+ *   - `HostGrab (1)`: Host can grab control from others
+ *   - `LockShareSecurity (2)`: Locked with enhanced security
+ *   - `AnyoneGrab (3)`: Any participant can grab control
+ *
+ * - **Initiate Permission**: Controls who can create new whiteboards
+ *   - `HostOnly (0)`: Only host/co-host can create
+ *   - `InternalUsers (1)`: Internal users only
+ *   - `AllParticipants (2)`: Everyone can create
+ *
+ *
+ * @param payload The event detail containing new permission codes
+ * @ignore
+ * @since 2.3.5
+ * @category Whiteboard
+ * @event
+ */
+export declare function event_whiteboard_permission_change(payload: {
+  /**
+   * Share permission code controlling who can start/grab whiteboard.
+   */
+  sharePermission: WhiteboardSharePermissionCode;
+  /**
+   * Initiate permission code controlling who can create new whiteboards.
+   */
+  initiatePermission: WhiteboardInitiatePermissionCode;
+}): void;
+
+/**
+ * Occurs when the current user's whiteboard session is passively stopped.
+ * This happens when the host changes permissions or another action forces the whiteboard to close.
+ *
+ * **Common Scenarios:**
+ * - Host changes share permissions to lock whiteboard
+ * - Host ends the whiteboard session for all
+ * - Permission change makes current user ineligible to present
+ * @ignore
+ * @since 2.3.5
+ * @category Whiteboard
+ * @event
+ */
+export declare function event_passively_stop_whiteboard(payload: {
+  reason: 'string';
+}): void;

@@ -79,14 +79,37 @@ import {
   event_subsession_broadcast_voice,
   event_subsession_invite_to_back_to_main_session,
   event_current_audio_level_change,
-  event_media_internal_error,
+  event_video_spotlight_change,
+  event_active_media_failed,
+  event_video_screenshot_taken,
+  event_share_content_screenshot_taken,
+  event_annotation_privilege_change,
+  event_annotation_redo_status,
+  event_annotation_undo_status,
+  event_annotation_viewer_draw_request,
+  event_broadcast_streaming_status,
+  event_real_time_media_streams_status_change,
+  event_share_camera_request,
+  event_share_camera_approve_change,
+  event_share_camera_status,
+  event_caption_language_lock,
+  event_speaking_while_muted,
+  event_system_resource_usage_change,
+  event_webrtc_statistic_data_change,
+  event_whiteboard_status_change,
+  event_whiteboard_permission_change,
+  event_peer_whiteboard_state_change,
+  event_passively_stop_whiteboard,
 } from './event-callback';
+import { BroadcastStreamingClient } from './broadcast-streaming';
+import { RealTimeMediaStreamsClient } from './real-time-media-streams';
+import { WhiteboardClient } from './whiteboard';
 // import AIClient from '../src/summary';
 
 /**
  * Checks system requirements result interface.
  */
-interface MediaCompatiblity {
+interface MediaCompatibility {
   /**
    * If `audio` is `false`, the browser is not compatible with Voice over IP (VoIP).
    */
@@ -162,9 +185,13 @@ interface InitOptions {
   webEndpoint?: string;
   /**
    * Optional
-   * Enforces multiple videos (up to 3 videos of others and 1 video of self) on platform without SharedArrayBuffer.
+   * Enforces multiple videos if true (up to 3 videos of others and 1 video of self) on platform without SharedArrayBuffer.
+   * If false, limits the view to one video.
+   * This may result in high CPU and memory usage.
+   * To increase the limit to up to 25 videos, set `disableRenderLimits` to `true`:
+   * `enforceMultipleVideos({ disableRenderLimits: true })`
+   * Note that the video quality may be poor and unreliable.
    * See [browser support](https://developers.zoom.us/docs/video-sdk/web/browser-support/) for details.
-   * Note that this may result in high CPU and memory usage.
    */
   enforceMultipleVideos?:
     | boolean
@@ -197,6 +224,9 @@ interface InitOptions {
   stayAwake?: boolean;
   /**
    * Quickly leave the session when refreshing or closing the page, instead of experiencing session failover.
+   *
+   * > ***Note**: Due to limitations in Firefox support, this feature is not available on the Firefox browser.
+   *
    * Caveat for two scenarios:
    * - PSTN: Phone user who is bound to the current user. The phone will hang up instead of staying connected.
    * - Subsession: Users in a subsession need to be assigned again instead of having been assigned and auto-joining the subsession.
@@ -211,6 +241,14 @@ interface InitOptions {
    * Alternative name for Zoom Video Player to avoid name conflict with existing web component.
    */
   alternativeNameForVideoPlayer?: string;
+  /**
+   * Whether to enable the detailed log report.
+   * > ***Note**: Default is true.
+   *
+   * If enabled, the detailed log will be reported to the Zoom server when the session ends or the user leaves the session.
+   * @since 2.2.0
+   */
+  isLogDetailed?: boolean;
 }
 /**
  * The video client is the core of the Video SDK.
@@ -218,18 +256,26 @@ interface InitOptions {
 export declare namespace VideoClient {
   /**
    * Initializes the Zoom Video SDK before join a session.
-   * The Zoom Video SDK uses an [SDK key & secret](https://developers.zoom.us/docs/video-sdk/auth/) for authentication.
-   * @param language The language of the Video SDK. The default is `en-US`.
-   * @param dependentAssets The Zoom Video SDK uses web workers and web assembly to process the media stream.
-   * This part of the code is separate from the SDK code, so you must specify the dependent assets path.
-   * Each SDK release includes the web worker and the web assembly assets in the `lib` folder.
-   * You can either deploy these assets to your private servers or use the cloud assets provided by Zoom.
-   * The property has following value:
-   * - `Global`: The default value. The dependent assets path will be `https://source.zoom.us/videosdk/{version}/lib/`
-   * - `CDN`: The dependent assets path will be `https://dmogdx0jrul3u.cloudfront.net/videosdk/{version}/lib/`
-   * - `CN`: Only applicable for China. The dependent assets path will be https://jssdk.zoomus.cn/videosdk/{version}/lib
-   * - `{FULL_ASSETS_PATH}`: The SDK will load the dependent assets specified by the developer.
-   * @param options Optional additional options for initialization.
+   * The Zoom Video SDK uses an [SDK key & secret](https://developers.zoom.us/docs/video-sdk/auth/) for authorization.
+   * @param language The language of the Video SDK interface. Defaults to `en-US`.
+   * @param dependentAssets Specifies the source path for the SDK's dependent assets.
+   * The Zoom Video SDK uses Web Workers and WebAssembly to process media streams. These
+   * components are distributed separately from the SDK, and you must specify the path
+   * where they are hosted. Each SDK release includes these assets in the `lib` folder.
+   * You can host the assets on your own server or use the paths provided by Zoom:
+   * - **`Global`** (default): Loads assets from
+   *   `https://source.zoom.us/videosdk/{version}/lib/`.
+   *    Recommended for most use cases.
+   * - **`CDN`**: Loads assets from
+   *   `https://dmogdx0jrul3u.cloudfront.net/videosdk/{version}/lib/`.
+   *   Recommended for global users when users include those in China.
+   * - **`CN`**: Loads assets from
+   *   `https://jssdk.zoomus.cn/videosdk/{version}/lib`.
+   *   Recommended if users are located exclusively in China.
+   * - **Custom path (`{FULL_ASSETS_PATH}`)**: Loads assets from a developer-specified path.
+   *   Not recommended except for special deployment cases.
+   * @param options Optional additional settings for SDK initialization.
+   * @returns An `ExecutedResult` indicating whether initialization succeeded.
    */
   function init(
     language: string,
@@ -246,7 +292,7 @@ export declare namespace VideoClient {
   /**
    * Listens for events and handles them.
    * @param event Event name.
-   * @param callback Ehe event handler.
+   * @param callback The event handler.
    */
   function on(event: string, callback: (payload: any) => void): void;
   /**
@@ -576,9 +622,11 @@ export declare namespace VideoClient {
     listener: typeof event_video_vb_preload_change,
   ): void;
   /**
-   *
+   * @deprecated
+   * > ***Note:*** This event is deprecated and will always return success so that it does not break legacy integrations.
    * @param event
    * @param listener Details in {@link event_media_sdk_change}
+   *
    */
   function on(
     event: 'media-sdk-change',
@@ -614,6 +662,15 @@ export declare namespace VideoClient {
    * @param listener Details in {@link event_caption_enable}
    */
   function on(event: 'caption-enable', listener: typeof event_caption_enable): void;
+  /**
+   *
+   * @param event
+   * @param listener Details in {@link event_caption_language_lock}
+   */
+  function on(
+    event: 'caption-language-lock',
+    listener: typeof event_caption_language_lock,
+  ): void;
   /**
    *
    * @param event
@@ -853,11 +910,188 @@ export declare namespace VideoClient {
   /**
    *
    * @param event
-   * @param listener Details in {@link event_media_internal_error}
+   * @param listener Details in {@link event_active_media_failed}
    */
   function on(
     event: 'active-media-failed',
-    listener: typeof event_media_internal_error,
+    listener: typeof event_active_media_failed,
+  ): void;
+  /**
+   *
+   * @param event
+   * @param listener Details in {@link event_video_spotlight_change}
+   */
+  function on(
+    event: 'video-spotlight-change',
+    listener: typeof event_video_spotlight_change,
+  ): void;
+  /**
+   *
+   * @param event
+   * @param listener  Details in {@link event_video_screenshot_taken}
+   */
+  function on(
+    event: 'video-screenshot-taken',
+    listener: typeof event_video_screenshot_taken,
+  ): void;
+  /**
+   *
+   * @param event
+   * @param listener  Details in {@link event_share_content_screenshot_taken}
+   */
+  function on(
+    event: 'share-content-screenshot-taken',
+    listener: typeof event_share_content_screenshot_taken,
+  ): void;
+  /**
+   *
+   * @param event
+   * @param listener  Details in {@link event_annotation_privilege_change}
+   */
+  function on(
+    event: 'annotation-privilege-change',
+    listener: typeof event_annotation_privilege_change,
+  ): void;
+  /**
+   *
+   * @param event
+   * @param listener  Details in {@link event_annotation_redo_status}
+   */
+  function on(
+    event: 'annotation-redo-status',
+    listener: typeof event_annotation_redo_status,
+  ): void;
+  /**
+   *
+   * @param event
+   * @param listener  Details in {@link event_annotation_undo_status}
+   */
+  function on(
+    event: 'annotation-undo-status',
+    listener: typeof event_annotation_undo_status,
+  ): void;
+  /**
+   *
+   * @param event
+   * @param listener  Details in {@link event_annotation_viewer_draw_request}
+   */
+  function on(
+    event: 'annotation-viewer-draw-request',
+    listener: typeof event_annotation_viewer_draw_request,
+  ): void;
+  /**
+   *
+   * @param event
+   * @param listener Details in {@link event_share_camera_request}
+   */
+  function on(
+    event: 'share-camera-request',
+    listener: typeof event_share_camera_request,
+  ): void;
+  /**
+   *
+   * @param event
+   * @param listener Details in {@link event_share_camera_approve_change}
+   */
+  function on(
+    event: 'share-camera-approve-change',
+    listener: typeof event_share_camera_approve_change,
+  ): void;
+  /**
+   *
+   * @param event
+   * @param listener Details in {@link event_share_camera_status}
+   */
+  function on(
+    event: 'share-camera-status',
+    listener: typeof event_share_camera_status,
+  ): void;
+  /**
+   *
+   * @param event
+   * @param listener Details in {@link event_broadcast_streaming_status}
+   */
+  function on(
+    event: 'broadcast-streaming-status',
+    listener: typeof event_broadcast_streaming_status,
+  ): void;
+  /**
+   *
+   * @param event
+   * @param listener Details in {@link event_real_time_media_streams_status_change}
+   */
+  function on(
+    event: 'real-time-media-streams-status-change',
+    listener: typeof event_real_time_media_streams_status_change,
+  ): void;
+  /**
+   *
+   * @param event
+   * @param listener Details in {@link event_whiteboard_status_change}
+   * @category Whiteboard
+   */
+  function on(
+    event: 'whiteboard-status-change',
+    listener: typeof event_whiteboard_status_change,
+  ): void;
+  /**
+   *
+   * @param event
+   * @param listener Details in {@link event_whiteboard_permission_change}
+   * @category Whiteboard
+   */
+
+  // function on(
+  //   event: 'whiteboard-permission-change',
+  //   listener: typeof event_whiteboard_permission_change,
+  // ): void;
+  /**
+   *
+   * @param event
+   * @param listener Details in {@link event_peer_whiteboard_state_change}
+   * @category Whiteboard
+   */
+  function on(
+    event: 'peer-whiteboard-state-change',
+    listener: typeof event_peer_whiteboard_state_change,
+  ): void;
+  /**
+   *
+   * @param event
+   * @param listener Details in {@link event_passively_stop_whiteboard}
+   * @category Whiteboard
+   */
+
+  // function on(
+  //   event: 'passively-stop-whiteboard',
+  //   listener: typeof event_passively_stop_whiteboard,
+  // ): void;
+  /**
+   *
+   * @param event
+   * @param listener Details in {@link event_speaking_while_muted}
+   */
+  function on(
+    event: 'speaking-while-muted',
+    listener: typeof event_speaking_while_muted,
+  ): void;
+  /**
+   *
+   * @param event
+   * @param listener Details in {@link event_system_resource_usage_change}
+   */
+  function on(
+    event: 'system-resource-usage-change',
+    listener: typeof event_system_resource_usage_change,
+  ): void;
+  /**
+   *
+   * @param event
+   * @param listener Details in {@link event_webrtc_statistic_data_change}
+   */
+  function on(
+    event: 'webrtc-statistic-data-change',
+    listener: typeof event_webrtc_statistic_data_change,
   ): void;
   /**
    * Removes the event handler.
@@ -872,6 +1106,7 @@ export declare namespace VideoClient {
    * @param userName Required. A name for the user.
    * @param sessionPassword Optional, unless it was set with the host. A session password of your choice. If set with the host, all attendees must provide the same password value or they will fail to join the session.
    * @param sessionIdleTimeoutMins Optional. The number of minutes your session can idle before ending, with one user present and without cloud recording. The default is 40 minutes.
+   * > **Note**: This parameter only applies to the session host or original host; otherwise, the default value of 40 minutes will be used.
    *
    * @returns an executed promise. Following are the possible error reasons:
    * - `duplicated operation`: Duplicated invoking of the `join` method.
@@ -989,6 +1224,20 @@ export declare namespace VideoClient {
    * Gets the liveStream client.
    */
   function getLiveStreamClient(): typeof LiveStreamClient;
+  /**
+   *  Gets the broadcast streaming client.
+   */
+  function getBroadcastStreamingClient(): typeof BroadcastStreamingClient;
+  /**
+   * Gets the real-time media streams client.
+   */
+  function getRealTimeMediaStreamsClient(): typeof RealTimeMediaStreamsClient;
+
+  /**
+   * Gets the whiteboard client.
+   */
+  function getWhiteboardClient(): typeof WhiteboardClient;
+
   /**
    * Gets the current session’s information.
    */

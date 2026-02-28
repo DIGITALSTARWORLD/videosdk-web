@@ -18,7 +18,7 @@ export type ErrorTypes =
   | 'INSUFFICIENT_PRIVILEGES'
   | 'IMPROPER_MEETING_STATE'
   | 'INVALID_PARAMETERS'
-  | 'OPRATION_LOCKED';
+  | 'OPERATION_LOCKED';
 /**
  * Failure reason for async operation.
  */
@@ -31,6 +31,10 @@ interface ExecutedFailure {
    * Error reason.
    */
   reason: string;
+  /**
+   * Error code.
+   */
+  errorCode: number;
 }
 /**
  * The result of an asynchronous operation. It is a promise object.
@@ -118,8 +122,13 @@ interface Participant {
   isVideoConnect: boolean;
   /**
    * The `user_identity` from the JWT payload.
+   * @deprecated use `userKey` instead
    */
   userIdentity?: string;
+  /**
+   * The `user_key` from the JWT payload.
+   */
+  userKey?: string;
   /**
    * Whether the user is only connected to the audio speaker, not the microphone.
    */
@@ -217,6 +226,10 @@ export enum DialoutState {
    * Failed to cancel the call.
    */
   CancelFailed = 12,
+  /**
+   * Phone rang but no one answered, a missed call
+   */
+  NoAnswer = 13,
 }
 
 /**
@@ -488,6 +501,10 @@ export interface MediaPlaybackFile {
    * Is loop
    */
   loop?: boolean;
+  /**
+   * Whether to play the audio file locally
+   */
+  playback?: boolean;
 }
 
 /**
@@ -585,7 +602,150 @@ export enum MeetingQueryStatus {
   Default = '',
 }
 /**
+ * The parent class of all source video stream processors.
+ * > ***Note***: Only available in the video processor worker.
+ *
+ * @category Global
+ */
+export abstract class VideoProcessor {
+  /**
+   * constructor
+   * @param port message port
+   * @param options customised options
+   */
+  public constructor(port: MessagePort, options?: any);
+  /**
+   * The communication port used for messaging between the processor and the main thread.
+   */
+  protected port: MessagePort;
+  /**
+   * Function to retrieve an OffscreenCanvas that renders the current output frame or processed result.
+   */
+  public getOutput(): OffscreenCanvas | null;
+  /**
+   * Callback triggered during the initialization of the processor.
+   */
+  public onInit(): void;
+  /**
+   * Callback triggered during the uninitialization of the processor.
+   */
+  public onUninit(): void;
+  /**
+   * Processes a video frame and optionally applies effects or modifications.
+   */
+  public abstract processFrame(
+    /**
+     * The input video frame to be processed.
+     */
+    input: VideoFrame,
+    /**
+     * The canvas where the processed frame is rendered.
+     */
+    output: OffscreenCanvas,
+  ): boolean | Promise<boolean>;
+}
+/**
+ * Native AudioWorkletProcessor type definition from browser，see https://developer.mozilla.org/en-US/docs/Web/API/AudioWorkletProcessor for details.
+ */
+declare abstract class AudioWorkletProcessor {
+  constructor(options?: any);
+  abstract process(
+    inputs: Array<Array<Float32Array>>,
+    outputs: Array<Array<Float32Array>>,
+    parameters: Record<string, Float32Array>,
+  ): boolean;
+  static parameterDescriptors?: Array<{
+    name: string;
+    defaultValue?: number;
+    minValue?: number;
+    maxValue?: number;
+    automationRate?: 'a-rate' | 'k-rate';
+  }>;
+}
+/**
+ * The parent class of all source audio stream processors.
+ * > ***Note***: AudioProcessor inherits from AudioWorkletProcessor and is only available in audio worklet processors.
+ *
+ * @category Global
+ */
+export abstract class AudioProcessor extends AudioWorkletProcessor {
+  /**
+   * constructor
+   * @param port message port
+   * @param options customised options
+   */
+  public constructor(port: MessagePort, options?: any);
+  /**
+   * The communication port used for messaging between the processor and the main thread.
+   */
+  public port: MessagePort;
+  /**
+   * Callback triggered during the initialization of the processor.
+   */
+  public onInit(): void;
+  /**
+   * Callback triggered during the uninitialization of the processor.
+   */
+  public onUninit(): void;
+}
+/**
+ * Base class for all source share stream processors.
+ * > ***Note***: Available only in the share processor worker.
+ *
+ * @category Global
+ */
+export abstract class ShareProcessor {
+  /**
+   * Creates a new `ShareProcessor`.
+   * @param port message port - The message port used for communication.
+   * @param options customised options - Optional processor configuration.
+   */
+  public constructor(port: MessagePort, options?: any);
+  /**
+   * The communication port used for messaging between the processor and the main thread.
+   */
+  protected port: MessagePort;
+  /**
+   * Retrieves the `OffscreenCanvas` that renders the current output frame or processed result.
+   */
+  public getOutput(): OffscreenCanvas | null;
+  /**
+   * Called when the processor is initializated.
+   */
+  public onInit(): void;
+  /**
+   * Called when the processor is uninitialized.
+   */
+  public onUninit(): void;
+  /**
+   * Processes a share frame and optionally applies effects or transformations.
+   *
+   * @param input - The input share frame to process.
+   * @param output - The canvas where the processed frame is rendered.
+   * @returns `true`/`false` or a `Promise` that resolves to a boolean
+   * indicating success or failure.
+   */
+  public abstract processFrame(
+    input: VideoFrame,
+    output: OffscreenCanvas,
+  ): boolean | Promise<boolean>;
+}
+/**
+ * Registers a custom processor class.
+ *> ***Note***: Only available in the processor worker.
+ * @param name The name of the processor
+ * @param processor The processor class
+ *
+ * @category Global
+ */
+export function registerProcessor(
+  name: string,
+  processor: typeof VideoProcessor | typeof AudioProcessor | typeof ShareProcessor,
+): void;
+/**
  * Custom web component for video render
+ *
+ * @category Global
  */
 export declare class VideoPlayer extends HTMLElement {
   ['node-id']: string;
@@ -593,8 +753,11 @@ export declare class VideoPlayer extends HTMLElement {
 }
 /**
  * Custom web component for video render container
+ *
+ * @category Global
  */
 export declare class VideoPlayerContainer extends HTMLElement {}
+
 /**
  * CRC device call out return code
  */
@@ -636,4 +799,234 @@ export enum CRCProtocol {
    * SIP
    */
   SIP = 2,
+}
+
+/**
+ * Active media failed error code
+ */
+export enum ActiveMediaFailedCode {
+  /**
+   * Failed to establish the audio data channel.
+   */
+  AudioConnectionFailed = 101,
+  /**
+   * Audio track ended.
+   */
+  AudioStreamEnded = 102,
+  /**
+   * Microphone permission denied.
+   */
+  MicrophonePermissionReset = 103,
+  /**
+   * Failed to get audio data from the stream.
+   */
+  AudioStreamFailed = 104,
+  /**
+   * Microphone muted in the system.
+   */
+  MicrophoneMuted = 105,
+  /**
+   * Sent audio playback was interrupted.
+   */
+  AudioStreamMuted = 106,
+  /**
+   * Remote audio playback was interrupted.
+   */
+  AudioPlaybackInterrupted = 107,
+  /**
+   * Failed to establish the video data channel.
+   */
+  VideoConnectionFailed = 201,
+  /**
+   * Video track ended.
+   */
+  VideoStreamEnded = 202,
+  /**
+   * Camera permission denied.
+   */
+  CameraPermissionReset = 203,
+  /**
+   * WebGL context invalid.
+   */
+  WebGlContextInvalid = 204,
+  /**
+   * Out of memory
+   */
+  WasmOutOfMemory = 205,
+  /**
+   * Failed to get video data from the stream.
+   */
+  VideoStreamFailed = 206,
+  /**
+   * Video stream was interrupted.
+   */
+  VideoStreamMuted = 207,
+  /**
+   * Failed to get sharing data from the stream.
+   */
+  SharingStreamFailed = 301,
+}
+
+/**
+ * Processor type
+ */
+type MediaType = 'audio' | 'video' | 'share';
+
+/**
+ * Processor instance
+ */
+export interface Processor {
+  /**
+   * Processor name
+   */
+  name: string;
+  /**
+   * Processor type
+   */
+  type: MediaType;
+  /**
+   * Communication interface with processor
+   */
+  port: MessagePort;
+}
+
+/**
+ * Processor construction parameters
+ */
+export interface ProcessorParams {
+  /**
+   * Load the processor script from the absolute URL (the processor script must be from the same origin or CORS must be enabled).
+   */
+  url: string;
+  /**
+   * Processor name
+   */
+  name: string;
+  /**
+   * Processor type
+   */
+  type: MediaType;
+  /**
+   * Parameters to pass into the processor constructor
+   */
+  options?:
+    | {
+        /**
+         * Controls video frame capture strategy for Share Processor only.
+         * - `true`: Forces fixed frame rate capture from Canvas, ensuring consistent output even if source produces minimal frames.
+         * - `false` or `undefined`: Uses native browser MediaStreamTrackProcessor/MediaStreamTrackGenerator if supported, following source frame rate.
+         * Useful for scenarios requiring stable frame rates such as recording or encoding.
+         */
+        needFixedCaptureRate?: boolean;
+        [key: string]: any;
+      }
+    | any;
+}
+/**
+ * System CPU pressure level indicating current CPU usage intensity.
+ * Used to monitor system performance and adjust media processing accordingly.
+ */
+export enum SystemCPUPressureLevel {
+  /**
+   * Nominal - Low CPU usage (under 30% load)
+   * System is running smoothly with plenty of available resources.
+   */
+  Nominal = 0,
+  /**
+   * Fair - Moderate CPU usage (30-60% load)
+   * System is handling workload well but resources are being utilized.
+   */
+  Fair = 1,
+  /**
+   * Serious - High CPU usage (60-90% load)
+   * System is under significant load, may need to reduce processing quality.
+   */
+  Serious = 2,
+  /**
+   * Critical - Very high CPU usage (90% or higher)
+   * System is under severe stress, immediate action recommended to prevent performance degradation.
+   */
+  Critical = 3,
+}
+type RTCStatsTypes =
+  | RTCInboundRtpStreamStats
+  | RTCOutboundRtpStreamStats
+  | RTCRemoteInboundRtpStreamStats
+  | RTCRemoteOutboundRtpStreamStats
+  | RTCAudioSourceStats
+  | RTCVideoSourceStats;
+
+type RTCStatsExtended = RTCStatsTypes & {
+  nodeId: string;
+  isSharing: boolean;
+};
+/**
+ * Statistics report for WebRTC statistics
+ */
+export type StatsReport = Map<string, RTCStatsExtended>;
+
+/**
+ * Extended WebRTC statistics interfaces for newer RTCStats types
+ * These types might not be available in all TypeScript DOM definitions
+ */
+
+/**
+ * Statistics for remote inbound RTP streams (remote side receiving our data)
+ * Provides metrics about how the remote peer is receiving our transmitted data
+ */
+declare global {
+  interface RTCRemoteInboundRtpStreamStats extends RTCReceivedRtpStreamStats {
+    kind: string;
+    localId?: string;
+    roundTripTime?: number;
+    totalRoundTripTime?: number;
+    fractionLost?: number;
+    roundTripTimeMeasurements?: number;
+  }
+
+  /**
+   * Statistics for remote outbound RTP streams (remote side sending data to us)
+   * Provides metrics about the remote peer's transmission to us
+   */
+  interface RTCRemoteOutboundRtpStreamStats extends RTCSentRtpStreamStats {
+    kind: string;
+    localId?: string;
+    remoteTimestamp?: DOMHighResTimeStamp;
+    reportsSent?: number;
+    roundTripTime?: number;
+    totalRoundTripTime?: number;
+    roundTripTimeMeasurements?: number;
+  }
+
+  /**
+   * Statistics for audio source (microphone input)
+   * Provides metrics about audio capture and processing
+   */
+  interface RTCAudioSourceStats extends RTCStats {
+    kind: 'audio';
+    trackIdentifier: string;
+    audioLevel?: number;
+    totalAudioEnergy?: number;
+    totalSamplesDuration?: number;
+    echoReturnLoss?: number;
+    echoReturnLossEnhancement?: number;
+    droppedSamplesDuration?: number;
+    droppedSamplesEvents?: number;
+    totalCaptureDelay?: number;
+    totalSamplesCaptured?: number;
+  }
+
+  /**
+   * Statistics for video source (camera input)
+   * Provides metrics about video capture and processing
+   */
+  interface RTCVideoSourceStats extends RTCStats {
+    kind: 'video';
+    trackIdentifier: string;
+    width?: number;
+    height?: number;
+    frames?: number;
+    framesPerSecond?: number;
+    framesDropped?: number;
+  }
 }

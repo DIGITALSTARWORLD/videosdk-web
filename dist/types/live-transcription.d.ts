@@ -30,7 +30,7 @@ export enum LiveTranscriptionLanguageCode {
    */
   English = 0,
   /**
-   * Chinese
+   * Chinese (Simplified)
    */
   'Chinese (Simplified)' = 1,
   /**
@@ -86,6 +86,10 @@ export enum LiveTranscriptionLanguageCode {
    */
   Arabic = 14,
   /**
+   * Bengali
+   */
+  Bengali = 15,
+  /**
    * Chinese (Traditional)'
    */
   'Chinese (Traditional)' = 16,
@@ -101,6 +105,10 @@ export enum LiveTranscriptionLanguageCode {
    * Finnish
    */
   Finnish = 19,
+  /**
+   * Greek
+   */
+  Greek = 20,
   /**
    * Hebrew
    */
@@ -162,6 +170,10 @@ export enum LiveTranscriptionLanguageCode {
    */
   Danish = 35,
   /**
+   * Norwegian
+   */
+  Norwegian = 36,
+  /**
    * Thai
    */
   Thai = 37,
@@ -169,6 +181,50 @@ export enum LiveTranscriptionLanguageCode {
    * Cantonese
    */
   Cantonese = 44,
+  /**
+   * Somali
+   */
+  Somali = 45,
+  /**
+   * Catalan
+   */
+  Catalan = 48,
+  /**
+   * Afrikaans
+   */
+  Afrikaans = 49,
+  /**
+   * Arabic (Gulf)
+   */
+  'Arabic (Gulf)' = 50,
+  /**
+   * Croatian
+   */
+  Croatian = 51,
+  /**
+   * Galician
+   */
+  Galician = 56,
+  /**
+   * German (Switzerland)
+   */
+  'German (Switzerland)' = 57,
+  /**
+   * Latvian
+   */
+  Latvian = 58,
+  /**
+   * Serbian
+   */
+  Serbian = 59,
+  /**
+   * Slovak
+   */
+  Slovak = 60,
+  /**
+   * Zulu
+   */
+  Zulu = 61,
   /**
    * No translation.
    */
@@ -327,6 +383,75 @@ export enum LiveTranscriptionLanguage {
    * Cantonese
    */
   Cantonese = 'zh-yue',
+  /**
+   * Catalan
+   */
+  Catalan = 'ca',
+  /**
+   * Bengali
+   */
+  Bengali = 'bn',
+  /**
+   * Greek
+   */
+  Greek = 'el',
+  /**
+   * Norwegian
+   */
+  Norwegian = 'no',
+  /**
+   * Somali
+   */
+  Somali = 'so',
+  /**
+   * Afrikaans
+   */
+  Afrikaans = 'af',
+  /**
+   * Arabic (Gulf)
+   */
+  'Arabic (Gulf)' = 'ar-gulf',
+  /**
+   * Croatian
+   */
+  Croatian = 'hr',
+  /**
+   * Galician
+   */
+  Galician = 'gl',
+  /**
+   * German (Switzerland)
+   */
+  'German (Switzerland)' = 'de-ch',
+  /**
+   * Latvian
+   */
+  Latvian = 'lv',
+  /**
+   * Serbian
+   */
+  Serbian = 'sr',
+  /**
+   * Slovak
+   */
+  Slovak = 'sk',
+  /**
+   * Zulu
+   */
+  Zulu = 'zu',
+}
+/**
+ * Specifies the transcription mode.
+ */
+export enum TranscriptionMode {
+  /**
+   * Individual mode — each user sets their own transcription language.
+   */
+  Individual = 'individual',
+  /**
+   * Session mode — the transcription language is set for the entire session.
+   */
+  Session = 'session',
 }
 /**
  *  Live transcription message.
@@ -379,7 +504,16 @@ interface LiveTranscriptionStatus {
    */
   isLiveTranslationEnabled: boolean;
   /**
-   * Is manual caption enabled?
+   * Has the host disabled captions?
+   */
+  isHostDisableCaptions: boolean;
+  /**
+   * Indicates whether the host has locked the transcription language.
+   * @since 2.2.10
+   */
+  isHostLockTranscriptionLanguage: boolean;
+  /**
+   * Are manual captions enabled?
    */
   isManualCaptionerEnabled: boolean;
   /**
@@ -432,12 +566,17 @@ export declare namespace LiveTranscriptionClient {
    */
   function startLiveTranscription(): ExecutedResult;
   /**
-   * Set speaking language.
-   * Note:
-   *  - Need to start live transcription before calling this function.
-   * @param language
+   * Sets the speaking language.
+   * @param language - The language to set for speech transcription.
+   * @param options - Optional configuration.  @since 2.2.10
+   * @param options.mode - The transcription mode to use (defaults to `Individual`)
+   *
+   * @returns An {@link ExecutedResult} indicating the success or failure of the operation.
    */
-  function setSpeakingLanguage(language: LiveTranscriptionLanguage): ExecutedResult;
+  function setSpeakingLanguage(
+    language: LiveTranscriptionLanguage,
+    options?: { mode: TranscriptionMode },
+  ): ExecutedResult;
   /**
    * Set translation language.
    * Notes:
@@ -453,6 +592,15 @@ export declare namespace LiveTranscriptionClient {
    * @param disable
    */
   function disableCaptions(disable: boolean): ExecutedResult;
+  /**
+   * Locks or unlocks the transcription language during a session.
+   * **Note:** Only the host can call this function
+   *
+   * @param isLock - `true` to lock, `false` to unlock the transcription language.
+   * @returns An {@link ExecutedResult} indicating the success or failure of the operation.
+   * @since 2.2.10
+   */
+  function lockTranscriptionLanguage(isLock: boolean): ExecutedResult;
   /**
    * Get the live transcription status.
    */

@@ -10,6 +10,9 @@ import {
   VideoPlayer,
   ExecutedFailure,
   CRCProtocol,
+  ProcessorParams,
+  Processor,
+  StatsReport,
 } from './common';
 
 /**
@@ -186,6 +189,7 @@ interface AudioOption {
   /**
    * Suppress some kinds of background noise (e.g. dog barking,lawn mower,clapping, fans, pen tapping).
    * > ***Note***: Enabling this option may increase CPU utilization.
+   * > It requires SharedArrayBuffer for WebAssembly audio, but not for WebRTC audio.
    */
   backgroundNoiseSuppression?: boolean;
   /**
@@ -273,6 +277,8 @@ export interface CaptureVideoOption {
    */
   mirrored?: boolean;
   /**
+   * @deprecated 2.0.0
+   * > **Note** will be removed in 2.x version, please use `stream.attachVideo` to render self-view directly.
    * Video element. Only used in Android platform or non-SharedArrayBuffer Chromium-like browsers.
    */
   videoElement?: HTMLVideoElement;
@@ -321,6 +327,15 @@ export interface CaptureVideoOption {
    * Specify the maximum frames per second (FPS) limitation. This is limited to between 10-30 FPS (inclusive). The default is 24 FPS.
    */
   fps?: number;
+  /**
+   * Specifies custom video constraints for the camera.
+   * - When set, these constraints override other options such as `cameraId`, `captureWidth`, `captureHeight`, `fps`, etc.
+   * - **Use this option only in specific scenarios.** Normally, the SDK automatically optimizes the constraints.
+   * - **This applies only to the current camera.** Switching cameras using `stream.switchCamera` will not carry over `customVideoConstraints`, as different cameras may have different capabilities.
+   *
+   * @since 2.2.10
+   */
+  customVideoConstraints?: MediaTrackConstraints;
 }
 /**
  * Audio QoS data interface.
@@ -414,6 +429,12 @@ export interface ScreenShareOption {
    * nw.js https://docs.nwjs.io/en/latest/References/Screen/#screenchoosedesktopmedia-sources-callback
    */
   sourceId?: string;
+  /**
+   * Enables the ability to view other users' screen shares while sharing your own.
+   * > **Note:** If you share a screen that includes the session window itself (showing both your screen and the other person's share), you may encounter a "Hall of Mirrors" effect, a repeating visual loop where the shared content reflects itself recursively.
+   * @since 2.2.5
+   */
+  simultaneousShareView?: boolean;
   /**
    * Privacy-preserving screen sharing controls
    * See for details:
@@ -588,6 +609,31 @@ export enum ShareStatus {
   End = 'ended',
 }
 /**
+ * Share camera source
+ */
+export enum ShareCameraSource {
+  FrontCamera = 'frontCam',
+  RearCamera = 'rearCam',
+}
+/**
+ * Response to share camera request.
+ */
+export enum ShareCameraResponse {
+  Approved = 0,
+  Declined = 1,
+  /**
+   * The remote user doesn't support share camera feature.
+   */
+  NotEnabled = 2,
+}
+/**
+ * Share camera remote user implementation status.
+ */
+export enum ShareCameraRemoteStatus {
+  Success = 0,
+  Failed = 1,
+}
+/**
  * Local camera control command.
  */
 type LocalCameraControlCmd = Exclude<
@@ -610,6 +656,119 @@ interface CameraControlOption {
    * Is reset?
    */
   reset?: boolean;
+}
+/**
+ * Annotation tool type
+ */
+export enum AnnotationToolType {
+  None = 0,
+  Pen = 1,
+  Highlighter = 2,
+  /**
+   * Only the share presenter can apply a spotlight.
+   * Changing the spotlight color won't affect other tool colors.
+   * */
+  Spotlight = 3,
+  Arrow = 4,
+  Eraser = 7,
+  Line = 11,
+  Arrow1 = 12,
+  Rectangle = 14,
+  RectangleSemiFill = 15,
+  Ellipse = 18,
+  EllipseSemiFill = 19,
+  DoubleArrow = 20,
+  RectangleFill = 21,
+  EllipseFill = 23,
+  Diamond = 24,
+  StampArrow = 25,
+  StampCheck = 26,
+  StampX = 27,
+  StampStar = 31,
+  StampHeart = 32,
+  StampQuestionMark = 33,
+  /**
+   * @deprecated Use VanishingPen instead. Will be removed in a future release.
+   */
+  FadePen = 36,
+  VanishingPen = 36,
+  DiamondSemiFill = 37,
+  DiamondFill = 38,
+  VanishingArrow = 43,
+  VanishingDoubleArrow = 44,
+  VanishingDiamond = 45,
+  VanishingEllipse = 46,
+  VanishingRectangle = 47,
+}
+/**
+ * Annotation clear type
+ */
+export enum AnnotationClearType {
+  Mine = 0,
+  Viewer = 1,
+  All = 2,
+}
+/**
+ * Annotation controller type
+ */
+export interface AnnotationControllerType {
+  /**
+   * Set the annotation tool type. Default is None = 0.
+   * @param toolType AnnotationToolType
+   */
+  setToolType: (toolType: AnnotationToolType) => ExecutedResult;
+  /**
+   * Set the annotation tool color. Default is black (0xff000000).
+   * @param color number, RGBA color in 8-digit hexadecimal format. Example: white: 0xffffffff.
+   */
+  setToolColor: (color: number) => ExecutedResult;
+  /**
+   * Set the annotation tool width. Default is 8px.
+   * @param width number
+   */
+  setToolWidth: (width: number) => ExecutedResult;
+  /**
+   * Get the annotation tool type.
+   */
+  getToolType: () => AnnotationToolType;
+  /**
+   * Get the annotation tool color.
+   */
+  getToolColor: () => number;
+  /**
+   * Get the annotation tool width.
+   */
+  getToolWidth: () => number;
+  /**
+   * Redo the annotation operation.
+   * Listen to the 'annotation-redo-status' event to check if the redo operation is available.
+   */
+  redo: () => ExecutedResult;
+  /**
+   * Undo the annotation operation.
+   * Listen to the 'annotation-undo-status' event to check if the undo operation is available.
+   */
+  undo: () => ExecutedResult;
+  /**
+   * Clear the annotation on the shared content.
+   * The viewer can clear their content with Mine = 0.
+   * The host can clear their content with Mine = 0, or all content with All = 2.
+   * The presenter can clear their content with Mine = 0, viewer content with Viewer = 1, or all content with All = 2.
+   * @param clearType AnnotationClearType
+   */
+  clear: (clearType: AnnotationClearType) => ExecutedResult;
+  /**
+   * Set the display time and vanishing time for the vanishing tool types. It only work for the screen share sender. After the value is set, the screen share sender and receiver annotation will follow the same timer.
+   * @param vanishingToolTimer displayTime in milliseconds (default is 0), vanishingTime in milliseconds (default is 2000).
+   */
+  setVanishingToolTimer: (vanishingToolTimer: {
+    displayTime?: number;
+    vanishingTime?: number;
+  }) => ExecutedResult;
+  /**
+   * Get the vanishing tool displayTime and vanishingTime.
+   */
+  getVanishingToolTimer: () => { displayTime: number; vanishingTime: number };
 }
 /**
  * Far end camera control command.
@@ -701,6 +860,7 @@ export interface CallInInfo {
    */
   tollNumbers: Array<DialInNumber>;
 }
+
 /**
  * The stream interface provides methods that define the behaviors of a stream object, such as mute audio or capture video.
  *
@@ -719,43 +879,8 @@ export declare namespace Stream {
    * await stream.startAudio();
    * ```
    *
-   * Safari browser is different:
-   * ```javascript
-   * let audioDecode, audioEncode;
-   * // wait until the encoding and decoding process is ready for the audio
-   * client.on("media-sdk-change", (payload) => {
-   *    const { action, type, result } = payload;
-   *    if (type === "audio" && result === "success") {
-   *      if (action === "encode") {
-   *        audioEncode = true;
-   *      } else if (action === "decode") {
-   *        audioDecode = true;
-   *      }
-   *      if (audioDecode && audioEncode) {
-   *        try {
-   *          // start audio automatically in Safari
-   *          stream.startAudio({ autoStartAudioInSafari: true });
-   *        } catch (err) {
-   *          console.warn(err);
-   *        }
-   *      }
-   *    }
-   *  });
-   *
-   *  // Start audio in 'click' callback in Safari
-   *  joinAudioButton.addEventListener("click", () => {
-   *    if (audioDecode && audioDecode) {
-   *      try {
-   *        stream.startAudio();
-   *      } catch (err) {
-   *         console.warn(err);
-   *      }
-   *    }
-   *  });
-   *
-   * ```
    * @returns Executed promise. Possible error reasons:
-   * - type=`USER_FORBIDDEN_MICROPHONE`: The user has blocked accesses to the microphone from the SDK. Try to grant the privilege and rejoin the session.
+   * - type = `INSUFFICIENT_PRIVILEGES`,reason = `AUDIO_CAPTURE_FAILED`: The user has blocked accesses to the microphone from the SDK. Try to grant the privilege and rejoin the session.
    * @category Audio
    */
   function startAudio(options?: AudioOption): ExecutedResult;
@@ -902,6 +1027,8 @@ export declare namespace Stream {
   ): ExecutedResult;
   /**
    * Switches the audio speaker.
+   *
+   * > ***Note**: Due to Safari browser limitations, this method will fail if you are using WASM audio on Safari 18.4.
    *
    * @param speakerId Device ID of the speaker.
    * @returns Executed promise.
@@ -1120,6 +1247,27 @@ export declare namespace Stream {
    */
   function unmuteAllAudio(): ExecutedResult;
   /**
+   * The host can set to mute users when they start audio.
+   * - Only the **host** or **manager** can do this.
+   *
+   * @param enable boolean default `true`
+   *
+   * @return executed promise.
+   * @category Audio
+   */
+  function muteAudioUponStartAudio(enable?: boolean): ExecutedResult;
+  /**
+   * The host can set to allow users to unmute themselves.
+   * - Only the **host** or **manager** can do this.
+   *
+   * @since 2.1.5
+   * @param enable
+   *
+   * @return executed promise.
+   * @category Audio
+   */
+  function allowAudioUnmutedBySelf(enable: boolean): ExecutedResult;
+  /**
    * Determines whether the user is muted.
    * - If the user ID is not specified, gets the muted status of the current user.
    * @param userId Default `undefined`
@@ -1207,11 +1355,51 @@ export declare namespace Stream {
    */
   function getUserVolumeLocally(userId: number): number;
   /**
-   * Determines whether the platform support microphone audio and share tab audio work at the same time.
+   * Determines whether the platform supports microphone audio and shared tab audio (or shared system audio) working simultaneously.
+   * > ***Note***: This method should be called again whenever the share source changes, as the return value may differ depending on the share source type.
    * @returns boolean.
    * @category Audio
    */
   function isSupportMicrophoneAndShareAudioSimultaneously(): boolean;
+
+  /**
+   * Get the audio media file playback controller.
+   * Only available when using the media file as an audio source, otherwise, it returns null.
+   * @category Audio
+   */
+  function getAudioMediaPlaybackController():
+    | (Pick<
+        HTMLAudioElement,
+        'play' | 'pause' | 'paused' | 'muted' | 'currentTime' | 'loop'
+      > & {
+        /**
+         * playback
+         */
+        playback: boolean;
+      })
+    | null;
+  /**
+   * Determines whether users are allowed to unmute their audio themselves.
+   * @returns Boolean.
+   * @category Audio
+   */
+  function isAllowAudioUnmutedBySelf(): boolean;
+
+  /**
+   * Get the sip address of the session
+   *
+   * @since 2.2.0
+   * @returns sip address
+   * @category CRC
+   */
+  function getSessionSIPAddress(): string;
+  /**
+   * Check if background noise suppression is supported on the current platform.
+   * @since 2.3.10
+   * @returns boolean
+   * @category Audio
+   */
+  function isSupportBackgroundNoiseSuppression(): boolean;
 
   // -------------------------------------------------[video]-----------------------------------------------------------
 
@@ -1294,6 +1482,7 @@ export declare namespace Stream {
   ): ExecutedResult;
 
   /**
+   * @deprecated Use the {@link attachVideo} method instead.
    *
    * Starts rendering video.
    *
@@ -1339,6 +1528,8 @@ export declare namespace Stream {
   ): Promise<'' | Error>;
 
   /**
+   * @deprecated Use the {@link detachVideo} method instead.
+   *
    * Stops rendering the video.
    *
    *
@@ -1453,7 +1644,7 @@ export declare namespace Stream {
   ): Promise<boolean>;
   /**
    * Previews the virtual background. If the video is on, preview virtual background applies to the current video.
-   * @param canvas
+   * @param previewDOMElement
    * @param imageUrl Virtual background image.
    * @param cropped Cropped to 16/9 aspect ratio. Default is false.
    * @param cameraId cameraId, default is active camera
@@ -1464,7 +1655,7 @@ export declare namespace Stream {
    * @category Video
    */
   function previewVirtualBackground(
-    canvas: HTMLCanvasElement,
+    previewDOMElement: VideoPlayer | HTMLCanvasElement,
     imageUrl: string | 'blur' | undefined,
     cropped?: boolean,
     cameraId?: string,
@@ -1594,7 +1785,7 @@ export declare namespace Stream {
    * ```
    *
    * ```javascript
-   * const element = stream.attachVideo(userId,VideoQuality.Video_720P);
+   * const element = await stream.attachVideo(userId,VideoQuality.Video_720P);
    * document.querySelector('.video-tile').appendChild(element);
    * ```
    * @param userId Required. The user ID which to render the video.
@@ -1613,7 +1804,7 @@ export declare namespace Stream {
    * Detach the video stream from all previously attached VideoPlayer elements or specific elements.
    *
    * ```javascript
-   * const elements = stream.detachVideo(userId);
+   * const elements = await stream.detachVideo(userId);
    * if (Array.isArray(elements)) {
    *  elements.forEach((e) => e.remove());
    * } else {
@@ -1630,6 +1821,170 @@ export declare namespace Stream {
     userId: number,
     element?: string | VideoPlayer,
   ): Promise<VideoPlayer | Array<VideoPlayer>>;
+
+  /**
+   * Spotlight specific user's video. Available to host or manager.
+   *
+   * > ***Note***:Spotlighting a video affects the behavior of the `video-active-change` event. The spotlighted user remains the active user, regardless of whether they are speaking.
+   * > This also impacts the behavior in the recording file; when the 'Record active speaker' option is selected, the recording will always show the spotlighted user's video.
+   *
+   * @param userId Required. Id of user to spotlight.
+   * @param isReplaced Optional. Host can spotlight multiple users, if true, replace all spotlighted users, otherwise, add as a new spotlighted user.
+   *
+   * @returns
+   * - `''`: Success.
+   * - `Error`: Failure. Details in {@link ErrorTypes}.
+   * @category Video
+   */
+  function spotlightVideo(userId: number, isReplaced?: boolean): ExecutedResult;
+
+  /**
+   * Remove a user's video from being spotlighted.
+   *
+   *
+   * @param userId Optional.
+   * - If it is empty, remove the spotlighted tag from the current user's video.
+   * - Otherwise, remove the spotlighted tag from the specific user's video. Available to host or manager.
+   *
+   * @returns
+   * - `''`: Success.
+   * - `Error`: Failure. Details in {@link ErrorTypes}.
+   * @category Video
+   */
+  function removeSpotlightedVideo(userId?: number): ExecutedResult;
+  /**
+   * Remove all spotlighted videos. Available to host.
+   * @returns
+   * - `''`: Success.
+   * - `Error`: Failure. Details in {@link ErrorTypes}.
+   * @category Video
+   */
+  function removeAllSpotlightedVideos(): ExecutedResult;
+  /**
+   * Take a screenshot of the specified user's video stream.
+   * Once the screenshot is taken, triggers a `video-screenshot-taken` event on the target user of the screenshot.
+   *
+   * @since 2.1.10
+   * @param userId Required. The user ID which to screenshot the video.
+   * @returns
+   * - Blob.
+   * - `Error`: Failure. Details in {@link ErrorTypes}.
+   * @category Video
+   */
+  function screenshotVideo(userId: number): Promise<Blob | ExecutedFailure>;
+
+  /**
+   * Subscribe to system resource usage monitoring to receive real-time CPU and memory usage statistics.
+   * Once subscribed, the client will receive `system-resource-usage-change` events with resource usage data.
+   *
+   * **Event Data Format**
+   * ```javascript
+   * // Event payload structure
+   * {
+   *   cpu_usage: {
+   *     system_cpu_pressure_level: 0  // SystemCPUPressureLevel enum value (0-3)
+   *   }
+   * }
+   * ```
+   *
+   * **CPU Pressure Levels**
+   * - `0` (Nominal): Low CPU usage (under 30% load) - System running smoothly
+   * - `1` (Fair): Moderate CPU usage (30-60% load) - Resources being utilized
+   * - `2` (Serious): High CPU usage (60-90% load) - May need to reduce processing quality
+   * - `3` (Critical): Very high CPU usage (90%+ load) - Immediate action recommended
+   *
+   * **Usage Example**
+   * ```javascript
+   * // Subscribe to system resource monitoring
+   * await stream.subscribeSystemResourceUsage();
+   *
+   * // Listen for resource usage changes
+   * client.on('system-resource-usage-change', (event) => {
+   *   const { cpu_usage } = event;
+   *   console.log('CPU Pressure Level:', cpu_usage.system_cpu_pressure_level);
+   *
+   *   // Adjust video quality based on CPU pressure
+   *   if (cpu_usage.system_cpu_pressure_level >= 2) {
+   *     // Reduce video quality to help system performance
+   *   }
+   * });
+   * ```
+   *
+   * @returns
+   * - `''`: Success - System resource monitoring started
+   * - `Error`: Failure. Details in {@link ErrorTypes}.
+   * @since 2.3.0
+   * @category Video
+   */
+  function subscribeSystemResourceUsage(): Promise<''>;
+  /**
+   * Unsubscribe from system resource usage monitoring to stop receiving resource usage events.
+   * This will stop the `system-resource-usage-change` events from being emitted.
+   *
+   * **Usage Example**
+   * ```javascript
+   * // Stop receiving system resource usage updates
+   * await stream.unsubscribeSystemResourceUsage();
+   * ```
+   *
+   * @returns
+   * - `''`: Success - System resource monitoring stopped
+   * - `Error`: Failure. Details in {@link ErrorTypes}.
+   * @since 2.3.0
+   * @category Video
+   */
+  function unsubscribeSystemResourceUsage(): Promise<''>;
+  /**
+   * Subscribe to WebRTC statistics report data to receive detailed network and media transmission statistics.
+   * Once subscribed, the client will receive `webrtc-stats-report-data-change` events with comprehensive WebRTC statistics.
+   *
+   * ```javascript
+   * // Subscribe to WebRTC statistics
+   * await stream.subscribeWebRTCStatsReportData();
+   *
+   * // Listen for WebRTC statistics events
+   * client.on('webrtc-stats-report-data-change', (statsReport) => {
+   *   console.log('WebRTC Statistics Report:', statsReport);
+   *
+   *   // Access specific statistics
+   *   for (const [id, stats] of statsReport.entries()) {
+   *     if (stats.type === 'inbound-rtp' && stats.kind === 'video') {
+   *       console.log(`Video reception - Bitrate: ${stats.bytesReceived}, FPS: ${stats.framesDecoded}`);
+   *     }
+   *     if (stats.type === 'outbound-rtp' && stats.kind === 'audio') {
+   *       console.log(`Audio transmission - Packets sent: ${stats.packetsSent}, RTT: ${stats.roundTripTime}`);
+   *     }
+   *   }
+   * });
+   * ```
+   *
+   * @returns
+   * - `''`: Success - WebRTC statistics subscription started
+   * - `Error`: Failure. Details in {@link ErrorTypes}
+   * @since 2.3.0
+   * @category Video
+   */
+  function subscribeWebRTCStatsReportData(): Promise<''>;
+
+  /**
+   * Unsubscribe from WebRTC statistics report data to stop receiving WebRTC statistics events.
+   * This will stop the `webrtc-stats-report-data-change` events from being emitted.
+   *
+   * ```javascript
+   * // Stop receiving WebRTC statistics updates
+   * await stream.unsubscribeWebRTCStatsReportData();
+   *
+   * // Remove event listener (optional cleanup)
+   * client.off('webrtc-stats-report-data-change', statisticsHandler);
+   * ```
+   *
+   * @returns
+   * - `''`: Success - WebRTC statistics subscription stopped
+   * - `Error`: Failure. Details in {@link ErrorTypes}
+   * @since 2.3.0
+   * @category Video
+   */
+  function unsubscribeWebRTCStatsReportData(): Promise<''>;
   /**
    *
    * Gets the `isCapturingVideo` flag status.
@@ -1731,6 +2086,14 @@ export declare namespace Stream {
    */
   function isSupportMultipleVideos(): boolean;
   /**
+   * Get the maximum concurrent remote video renders supported by the current device.
+   *
+   * @since 2.1.10
+   * @returns The number of simultaneous video renders, typically affected by GPU/CPU/ShareArrayBuffer capabilities.
+   * @category Video
+   */
+  function getMaxRenderableVideos(): number;
+  /**
    * Determines whether HD video is supported.
    * @returns Whether the current account supports sending 720p video.
    * @category Video
@@ -1784,7 +2147,30 @@ export declare namespace Stream {
    * @category Video
    */
   function isVideoMirrored(): boolean;
-
+  /**
+   * Get a list of spotlighted users.
+   *
+   * @category Video
+   */
+  function getSpotlightedUserList(): Array<Participant>;
+  /**
+   * Get the video media file playback controller.
+   * Only available when using a media file as a video source, otherwise, it returns null.
+   * @category Video
+   */
+  function getVideoMediaPlaybackController(): Pick<
+    HTMLAudioElement,
+    'play' | 'pause' | 'paused' | 'muted' | 'currentTime' | 'loop'
+  > | null;
+  /**
+   * Get the current WebRTC statistics report data synchronously.
+   * Returns a comprehensive snapshot of current WebRTC connection statistics.
+   *
+   * @returns Current WebRTC statistics report as a Map of statistic IDs to extended RTCStats objects
+   * @since 2.3.0
+   * @category Video
+   */
+  function getWebRTCStatsReportData(): StatsReport;
   // -------------------------------------------------[share]-----------------------------------------------------------
 
   /**
@@ -1817,6 +2203,59 @@ export declare namespace Stream {
    * @category Screen Share
    */
   function stopShareView(): ExecutedResult;
+  /**
+   * Attaches the share view to a specified element.
+   * > The returned {@link VideoPlayer} element must be a child node of a {@link VideoPlayerContainer}.
+   * > The container used for share view cannot be the same as the one used for `attachVideo`; the two must not be mixed.
+   * ```html
+   * <video-player-container class="share-container">
+   *  <div class="share-tile"></div>
+   * </video-player-container>
+   * ```
+   *
+   * ```javascript
+   * const element = stream.attachShareView(userId);
+   * document.querySelector('.share-tile').appendChild(element);
+   * ```
+   *
+   * @param userId - The ID of the user whose share view will be attached.
+   * @param element - Optional. Specifies the target element for the share view:
+   * - `undefined` (default): The SDK creates a new `VideoPlayer` element automatically.
+   * - `string`: A CSS selector passed to `document.querySelector` to find the container element.
+   * - `VideoPlayer`: A pre-created `VideoPlayer` element to use directly.
+   * @returns A `Promise` resolving to the attached `VideoPlayer` or an `ExecutedFailure`.
+   * @category Screen Share
+   * @since 2.2.10
+   */
+  function attachShareView(
+    userId: number,
+    element?: string | VideoPlayer,
+  ): Promise<VideoPlayer | ExecutedFailure>;
+  /**
+   * Detaches the share view from all previously attached `VideoPlayer` elements or specific element.
+   *
+   * ```javascript
+   * const elements = stream.detachShareView(userId);
+   * if (Array.isArray(elements)) {
+   *  elements.forEach((e) => e.remove());
+   * } else {
+   *  elements.remove();
+   * }
+   * ```
+   *
+   * @param userId  Required. The ID of the user whose share view will be detached.
+   * @param element - Optional. Specifies which element(s) to detach:
+   * - `undefined` (default): Detach all share views for the user.
+   * - `string`: A CSS selector passed to `document.querySelector` to find the element to detach.
+   * - `VideoPlayer`: A specific `VideoPlayer` element to detach.
+   *
+   * @category Screen Share
+   * @since 2.2.10
+   */
+  function detachShareView(
+    userId: number,
+    element?: string | VideoPlayer,
+  ): Promise<VideoPlayer | ExecutedFailure>;
 
   /**
    * Switch to another share content.
@@ -1857,6 +2296,31 @@ export declare namespace Stream {
   function startShareScreen(
     canvas: HTMLCanvasElement | HTMLVideoElement,
     options?: ScreenShareOption,
+  ): ExecutedResult;
+  /**
+   * Start screen camera.
+   * - Check the share privilege before starting camera share.
+   * - To stop the share camera, use stopShareScreen().
+   * - If you start screen camera, you will stop receiving others' shared content.
+   * - To pause the share camera, use pauseShareScreen().
+   * - To resume the share camera, use resumeShareScreen().
+   * @param canvas Required. The canvas to render the shared camera content. If WebCodecs enabled, use Video element instead of Canvas element.
+   *
+   * @param cameraId Required. The cameraId of the camera to share.
+   *
+   * @param options Optional. Whether to share 720p from the camera. Default is 360p.
+   *
+   * @returns executed promise.
+   * - {type:'INVALID_OPERATION',reason:'required extension',extensionUrl:'url'} : Installed the extension before start share
+   *
+   * @category Screen Share
+   * @since 2.3.0
+   * @ignore
+   */
+  function startShareCamera(
+    canvas: HTMLCanvasElement | HTMLVideoElement,
+    cameraId: string | MobileVideoFacingMode,
+    hd?: boolean,
   ): ExecutedResult;
   /**
    * Pauses screen share.
@@ -1978,6 +2442,20 @@ export declare namespace Stream {
    */
   function unsubscribeShareStatisticData(type?: StatisticOption): ExecutedResult;
   /**
+   * Take a screenshot of the share view.
+   * Once the screenshot is taken, triggers a `share-content-screenshot-taken` event on the target user of the screenshot.
+   *
+   * @param userId Optional. The user ID to screenshot. Default - screenshots the active share view.
+   *
+   * @since 2.1.10
+   * @returns
+   * - Blob.
+   * - `Error`: Failure. Details in {@link ErrorTypes}.
+   *
+   * @category Screen Share
+   */
+  function screenshotShareView(userId?: number): Promise<Blob | ExecutedFailure>;
+  /**
    * Determines whether the host locked the share.
    * @returns Whether screen share is locked.
    * @category Screen Share
@@ -2031,9 +2509,173 @@ export declare namespace Stream {
    * @category Screen Share
    */
   function getShareStatisticData(): {
+    /**
+     * Sending share statistic data.
+     */
     encode?: VideoQosData;
+    /**
+     * Receiving share statistic data.
+     */
     decode?: VideoQosData;
   };
+  /**
+   * Get the active share stream settings
+   *
+   * @since 2.1.10
+   * @returns {@link [MediaTrackSettings](https://developer.mozilla.org/en-US/docs/Web/API/MediaTrackSettings)}
+   * @category Screen Share
+   */
+  function getShareStreamSettings(): {
+    width?: number;
+    height?: number;
+    deviceId?: string;
+    displaySurface?: string;
+  };
+  /**
+   * Request the remote user in to share their camera content.
+   * @param userId userId of the target user to share camera.
+   * @param shareSource Requested camera to share from the remote user. Should be either 'environment' or 'user'.
+   * @param startAnnotation Whether to enable the startAnnotation() for the remote user. If the value is true, startAnnotation() API need to be used after startShareCamera().
+   * @category Screen Share
+   * @since 2.3.0
+   * @ignore
+   */
+  function requestShareCamera(
+    userId: number,
+    shareSource: MobileVideoFacingMode,
+    startAnnotation: boolean,
+  ): ExecutedResult;
+  /**
+   * Approve the share camera request.
+   * @param requestId requestId from the event 'share-remote-camera-request'.
+   * @param userId userId of the request sender from 'share-remote-camera-request'.
+   * @category Screen Share
+   * @since 2.3.0
+   * @ignore
+   */
+  function approveShareCamera(requestId: number, userId: number): ExecutedResult;
+  /**
+   * Decline the share camera request.
+   * @param requestId requestId from the event 'share-remote-camera-request'.
+   * @param userId userId of the request sender from 'share-remote-camera-request'.
+   * @category Screen Share
+   * @since 2.3.0
+   * @ignore
+   */
+  function declineShareCamera(requestId: number, userId: number): ExecutedResult;
+  /**
+   * Inform the request share camera sender about if the request can be fulfilled.
+   * @param requestId requestId from the event 'share-remote-camera-request'.
+   * @param userId userId of the request sender from 'share-remote-camera-request'.
+   * @param status execution result of startShareCamera() and/or startAnnotation().
+   * @category Screen Share
+   * @since 2.3.0
+   * @ignore
+   */
+  function informShareCameraStatus(
+    requestId: number,
+    userId: number,
+    status: ShareCameraRemoteStatus,
+  ): ExecutedResult;
+  /**
+   * Returns the maximum number of concurrent share views supported by the current device.
+   *
+   * @returns The maximum number of simultaneous share views, typically limited by GPU or CPU capabilities.
+   * @since 2.2.10
+   */
+  function getMaxRenderableShareViews(): number;
+
+  /**
+   * Start the annotation feature on shared content.
+   * To use the annotation feature, follow these steps:
+   * 1. Wrap the ```<canvas>``` or ```<video>``` to startShareScreen() or startShareView() by a relative positioned container. Don't add any border or padding to the ```<canvas>``` and ```<video>```.
+   * ```html
+   * <div id="share-container" style="position:relative">
+   *  <video id="sending-share-content"></video>
+   *  <canvas id="receiving-share-content"></canvas>
+   * </div>
+   * ```
+   * 2. The ```<canvas>``` or ```<video>``` style size should have the same aspect ratio as its displayed content. To get the content size, refer to the 'share-content-dimension-change' event.
+   * ```javascript
+   * client.on("share-content-dimension-change", (payload) => {
+   *  const { type, height, width } = payload;
+   * const receivingShareCanvas = document.getElementById('receiving-share-content');
+   * const container = document.getElementById('share-container');
+   * const containerWidth = container.clientWidth;
+   * const containerHeight = container.clientHeight;
+   * const containerAspectRatio = containerWidth / containerWidth;
+   *  switch (type) {
+   *   case "received":
+   *    const contentAspectRatio = receivingShareCanvas.clientWidth / receivingShareCanvas.clientHeight;
+   *     if (containerAspectRatio > contentAspectRatio) {
+   *     // Container is wider than content — fit by height
+   *       receivingShareCanvas.style.width = `${containerHeight * contentAspectRatio}px`;
+   *       receivingShareCanvas.style.height = `${containerHeight}px`;
+   *     } else {
+   *      // Container is taller than content — fit by width
+   *       receivingShareCanvas.style.width = `${containerWidth}px`;
+   *       receivingShareCanvas.style.height = `${containerWidth / contentAspectRatio}px`;
+   *     }
+   *     break;
+   *   case: "sended":
+   *     // Similar like the "received" part
+   *     break;
+   *   default:
+   *    // No default operations
+   *  }
+   * })
+   * ```
+   * 3. If the share receiver calls startAnnotation(), the share presenter will receive the 'annotation-viewer-draw-request' event and the presenter also must call startAnnotation() to allow the receiver to draw.
+   * ```javascript
+   * client.on('annotation-viewer-draw-request', (payload) => {
+   *  stream.startAnnotation();
+   * })
+   * ```
+   * @since 2.2.0
+   * @category Share Annotation
+   */
+
+  function startAnnotation(): ExecutedResult;
+  /**
+   * Stop the annotation on sharing content.
+   * In addition to the normal use case to stop the annotation after startAnnotation(), use stopAnnotation() for the following case:
+   * 1. Current screen share is paused.
+   * 2. Current screen share session annotation is disabled by presenter via changeAnnotationPrivilege()
+   *
+   * @since 2.2.0
+   * @category Share Annotation
+   */
+  function stopAnnotation(): ExecutedResult;
+  /**
+   * Enable or disable the viewer's ability to annotate during your screen-sharing session as the sender.
+   *
+   * @since 2.2.0
+   * @param enable boolean
+   * @category Share Annotation
+   */
+  function changeAnnotationPrivilege(enable: boolean): ExecutedResult;
+  /**
+   * Enable or disable the viewer's name next to the viewer's annotation on the presenter's shared content.
+   *
+   * @since 2.2.5
+   * @param enable boolean
+   * @category Share Annotation
+   */
+  function showAnnotatorName(enable: boolean): ExecutedResult;
+  /**
+   * Whether you can annotate on the shared content. Use this method after sending share or receiving share started.
+   *
+   * @since 2.2.0
+   * @category Share Annotation
+   */
+  function canDoAnnotation(): boolean;
+  /**
+   * Get the annotation control methods.
+   *
+   * @since 2.2.0
+   * @category Share Annotation
+   */
+  function getAnnotationController(): AnnotationControllerType;
 
   // -------------------------------------------------[camera]-----------------------------------------------------------
 
@@ -2216,6 +2858,7 @@ export declare namespace Stream {
    * - `Error`: Failure. Details in {@link ErrorTypes}.
    *
    * @category RemoteControl
+   * @ignore
    */
   function requestRemoteControl(): ExecutedResult;
   /**
@@ -2223,12 +2866,13 @@ export declare namespace Stream {
    * > ***Note***: Due to browser capability limitations, the controlled user must download and install a remote control app to enable remote control.
    * > If the app is installed, we will try to launch it automatically right after the controlled user approves the request for remote control.
    * @param userId userId
-   * @param runAsAdmin  runAsAdmin optional.  For Windows only: If set, enable the Remote Control App control of all applications.
+   * @param runAsAdmin runAsAdmin optional. For Windows only: If set, enable the Remote Control App control of all applications.
    *  @returns
    * - `''`: Success
    * - `Error`: Failure. Details in {@link ErrorTypes}.
    *
    * @category RemoteControl
+   * @ignore
    */
   function approveRemoteControl(
     userId: number,
@@ -2243,6 +2887,7 @@ export declare namespace Stream {
    * - `Error`: Failure. Details in {@link ErrorTypes}.
    *
    * @category RemoteControl
+   * @ignore
    */
   function declineRemoteControl(userId: number): ExecutedResult;
   /**
@@ -2253,6 +2898,7 @@ export declare namespace Stream {
    * - `Error`: Failure. Details in {@link ErrorTypes}.
    *
    * @category RemoteControl
+   * @ignore
    */
   function stopRemoteControl(): ExecutedResult;
   /**
@@ -2263,6 +2909,7 @@ export declare namespace Stream {
    * - `Error`: Failure. Details in {@link ErrorTypes}.
    *
    * @category RemoteControl
+   * @ignore
    */
   function giveUpRemoteControl(): ExecutedResult;
 
@@ -2293,6 +2940,7 @@ export declare namespace Stream {
    * - `Error`: Failure. Details in {@link ErrorTypes}.
    *
    * @category RemoteControl
+   * @ignore
    */
   function startRemoteControl(viewport: HTMLElement): ExecutedResult;
   /**
@@ -2315,7 +2963,7 @@ export declare namespace Stream {
    * viewportElement.addEventListener("click", (event) => {
    *   event.preventDefault();
    *   if (!stream.isControllingUserRemotely()) {
-   *     stream.grabRemotoControl();
+   *     stream.grabRemoteControl();
    *   }
    * });
    * ```
@@ -2325,8 +2973,9 @@ export declare namespace Stream {
    * - `Error`: Failure. Details in {@link ErrorTypes}.
    *
    * @category RemoteControl
+   * @ignore
    */
-  function grabRemotoControl(): ExecutedResult;
+  function grabRemoteControl(): ExecutedResult;
   /**
    * The controlled user launches the remote control app manually.
    *@param isAutoDeleteApp boolean
@@ -2335,6 +2984,7 @@ export declare namespace Stream {
    * - `Error`: Failure. Details in {@link ErrorTypes}.
    *
    * @category RemoteControl
+   * @ignore
    */
   function launchRemoteControlApp(isAutoDeleteApp?: boolean): ExecutedResult;
 
@@ -2344,6 +2994,7 @@ export declare namespace Stream {
    * @returns boolean
    *
    * @category RemoteControl
+   * @ignore
    */
   function isRemotelyControlApproved(): boolean;
   /**
@@ -2351,6 +3002,7 @@ export declare namespace Stream {
    * @returns boolean
    *
    * @category RemoteControl
+   * @ignore
    */
   function isControllingUserRemotely(): boolean;
   /**
@@ -2360,6 +3012,7 @@ export declare namespace Stream {
    * @returns boolean
    *
    * @category RemoteControl
+   * @ignore
    */
   function isTargetShareSupportRemoteControl(userId: number): boolean;
   /**
@@ -2367,6 +3020,7 @@ export declare namespace Stream {
    * @returns string
    *
    * @category RemoteControl
+   * @ignore
    */
   function getRemoteControlAppDownloadUrl(): string;
   /**
@@ -2375,12 +3029,71 @@ export declare namespace Stream {
    * @returns Participant
    *
    * @category RemoteControl
+   * @ignore
    */
   function getRemotelyControllingUser(): Participant | null;
   /**
    * Determines whether remote control is enabled.
    * @returns boolean
    * @category RemoteControl
+   * @ignore
    */
   function isRemoteControlEnabled(): boolean;
+  /**
+   * Create a processor.
+   *
+   * @since 2.1.5
+   * @param param Required. Processor parameters.
+   *
+   * @returns
+   * - `Processor`: Processor instance.
+   * @category Processor
+   */
+  function createProcessor(param: ProcessorParams): Promise<Processor>;
+  /**
+   * Add the processor to the current media stream.
+   *
+   * @since 2.1.5
+   * @param processor required. The processor instance you want to add.
+   *
+   * @returns
+   * - `''`: Success
+   * @category Processor
+   */
+  function addProcessor(processor: Processor): Promise<''>;
+  /**
+   * Remove the current media stream processor.
+   *
+   * @since 2.1.5
+   * @param processor required. The processor instance you want to remove.
+   *
+   * @returns
+   * - `''`: Success
+   * @category Processor
+   */
+  function removeProcessor(processor: Processor): Promise<''>;
+  /**
+   * Determines whether the current platform supports the video processor.
+   *
+   * @since 2.1.5
+   * @returns Whether the current platform supports the video processor.
+   * @category Processor
+   */
+  function isSupportVideoProcessor(): boolean;
+  /**
+   * Determines whether the current platform supports the audio processor.
+   *
+   * @since 2.2.0
+   * @returns Whether the current platform supports the audio processor.
+   * @category Processor
+   */
+  function isSupportAudioProcessor(): boolean;
+  /**
+   * Checks if the current platform supports the share processor.
+   *
+   * @returns `true` if the share processor is supported on the current platform; otherwise, `false`.
+   * @category Processor
+   * @since 2.2.10
+   */
+  function isSupportShareProcessor(): boolean;
 }
